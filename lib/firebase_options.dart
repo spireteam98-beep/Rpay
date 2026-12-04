@@ -44,10 +44,10 @@ class DefaultFirebaseOptions {
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAKTIr8VCxa8uhrtqThWljk2QVKrXQqqrk',
-    appId: '1:1051480531190:ios:303ba9e537ea4bc961ccd7',
+    appId: '1:1051480531190:ios:ec9ce3ff1b0fde4561ccd7',
     messagingSenderId: '1051480531190',
     projectId: 'fareenn-f29f3',
     storageBucket: 'fareenn-f29f3.firebasestorage.app',
-    iosBundleId: 'com.wayaki.app',
+    iosBundleId: 'app.fareenn',
   );
 }

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>1051480531190-efi16kubs8im9na6b1daar51nh0bd24m.apps.googleusercontent.com</string>
+	<string>1051480531190-akh4pv9u5nk37pr4rm4v1gvefjs0hfvj.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.1051480531190-efi16kubs8im9na6b1daar51nh0bd24m</string>
+	<string>com.googleusercontent.apps.1051480531190-akh4pv9u5nk37pr4rm4v1gvefjs0hfvj</string>
 	<key>ANDROID_CLIENT_ID</key>
 	<string>1051480531190-8b7t021d6b2u0kk96q6htuvc824qnjf9.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
@@ -15,7 +15,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.wayaki.app</string>
+	<string>app.fareenn</string>
 	<key>PROJECT_ID</key>
 	<string>fareenn-f29f3</string>
 	<key>STORAGE_BUCKET</key>
@@ -31,6 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:1051480531190:ios:303ba9e537ea4bc961ccd7</string>
+	<string>1:1051480531190:ios:ec9ce3ff1b0fde4561ccd7</string>
 </dict>
 </plist>
