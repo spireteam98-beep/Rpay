@@ -1,18 +1,8 @@
-import 'dart:js_interop';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 
-@JS('window.wayakiCanPrompt')
-external bool? get wayakiCanPrompt;
-
-@JS('window.wayakiPromptInstall')
-external JSPromise<JSBoolean> promptInstall();
-
-@JS('window.wayakiIsIOSSafari')
-external JSBoolean isIOSSafari();
-
-@JS('window.wayakiIsStandalone')
-external JSBoolean _isStandalone();
+// Browser-only JS bindings; Android/iOS get no-op stubs so the APK compiles.
+import 'pwa_js_web.dart' if (dart.library.io) 'pwa_js_stub.dart';
 
 class PwaService {
   static const String _pwaDismissedKey = 'pwa_prompt_dismissed_v1';
@@ -35,25 +25,24 @@ class PwaService {
   /// Is the app currently running installed (standalone mode)?
   static bool get isStandalone {
     if (!kIsWeb) return false;
-    return _isStandalone().toDart;
+    return pwaIsStandalone();
   }
 
   /// Is this iOS Safari?
   static bool get isIOS {
     if (!kIsWeb) return false;
-    return isIOSSafari().toDart;
+    return pwaIsIOSSafari();
   }
 
   /// Can we show the native Android/Chrome prompt right now?
   static bool get canShowNativePrompt {
     if (!kIsWeb) return false;
-    return wayakiCanPrompt == true;
+    return pwaCanPrompt();
   }
 
   /// Trigger the native prompt. Returns true if accepted.
   static Future<bool> showNativePrompt() async {
     if (!canShowNativePrompt) return false;
-    final result = await promptInstall().toDart;
-    return result.toDart;
+    return pwaPromptInstall();
   }
 }

@@ -4,5 +4,4 @@
 /// standard combined field so mobile builds keep working.
 library;
 
-export 'split_card_form_stub.dart'
-    if (dart.library.js_interop) 'split_card_form_web.dart';
+export 'split_card_form_web.dart' if (dart.library.io) 'split_card_form_stub.dart';

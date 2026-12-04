@@ -1,3 +1,2 @@
 export 'nfc_models.dart';
-export 'nfc_service_native.dart'
-    if (dart.library.js_interop) 'nfc_service_web.dart';
+export 'nfc_service_web.dart' if (dart.library.io) 'nfc_service_native.dart';
