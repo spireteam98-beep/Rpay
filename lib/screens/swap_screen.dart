@@ -236,7 +236,7 @@ class _SwapScreenState extends State<SwapScreen> {
             color: BybitPalette.accent,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.swap_vert_rounded, color: Colors.black),
+          child: const Icon(Icons.swap_vert_rounded, color: Colors.white),
         ),
       ),
     );
@@ -547,7 +547,7 @@ class _SwapScreenState extends State<SwapScreen> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
-                              color: Colors.black,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -692,7 +692,7 @@ class _SwapScreenState extends State<SwapScreen> {
                     backgroundColor: BybitPalette.accent,
                     child: Icon(
                       Icons.check_rounded,
-                      color: Colors.black,
+                      color: Colors.white,
                       size: 40,
                     ),
                   ),

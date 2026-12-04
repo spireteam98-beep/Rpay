@@ -181,7 +181,7 @@ class AmlQueueScreen extends StatelessWidget {
                     child: const Text(
                       'Clear case',
                       style: TextStyle(
-                        color: Colors.black,
+                        color: Colors.white,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),

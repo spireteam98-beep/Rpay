@@ -88,7 +88,7 @@ class _OrderChatSectionState extends State<OrderChatSection> {
           decoration: BoxDecoration(
             color: BybitPalette.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF242832)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child:
               _loading
@@ -175,12 +175,12 @@ class _OrderChatSectionState extends State<OrderChatSection> {
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.black,
+                            color: Colors.white,
                           ),
                         )
                         : const Icon(
                           Icons.send_rounded,
-                          color: Colors.black,
+                          color: Colors.white,
                           size: 18,
                         ),
               ),

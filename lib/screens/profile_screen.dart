@@ -11,6 +11,8 @@ import '../widgets/touch_scale.dart';
 import 'admin_console_screen.dart';
 import 'auth/welcome_screen.dart';
 import 'kyc_limits_screen.dart';
+import 'messages_screen.dart';
+import '../widgets/verified_tick.dart';
 import 'security_screen.dart';
 import 'settings_screen.dart';
 
@@ -72,7 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: BoxDecoration(
                   color: BybitPalette.surface,
                   borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: const Color(0xFF242832)),
+                  border: Border.all(color: const Color(0xFF2C2C2E)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               child: const Icon(
                                 Icons.camera_alt_rounded,
-                                color: Colors.black,
+                                color: Colors.white,
                                 size: 12,
                               ),
                             ),
@@ -147,14 +149,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Text(
-                      appState.profileName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.6,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            appState.profileName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                        ),
+                        if (appState.kycStatus == 'APPROVED') ...[
+                          const SizedBox(width: 8),
+                          const VerifiedTick(size: 22),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -170,16 +184,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
               _tile(
-                Icons.verified_user_outlined,
-                'KYC status',
-                appState.kycSubmitted
-                    ? 'Full KYC submitted for review'
-                    : 'Tier 1 active, full verification pending',
+                Icons.chat_bubble_outline_rounded,
+                'Messages',
+                'Chat with Fareenn users, your agent and reviewers',
                 onTap:
                     () => Navigator.of(
                       context,
-                    ).push(kashRoute(const KycLimitsScreen())),
+                    ).push(kashRoute(const ConversationsScreen())),
               ),
+              // KYC row only for people still verifying or with an issue;
+              // approved users have the verified tick instead.
+              if (appState.kycStatus != 'APPROVED')
+                _tile(
+                  Icons.verified_user_outlined,
+                  'KYC status',
+                  appState.kycStatus == 'REJECTED'
+                      ? 'Needs changes: ${appState.kycRejectReason ?? 'update your details'}'
+                      : appState.kycStatus == 'PENDING_REVIEW'
+                          ? 'Submitted, under review'
+                          : 'Tier 1 active, full verification pending',
+                  onTap:
+                      () => Navigator.of(
+                        context,
+                      ).push(kashRoute(const KycLimitsScreen())),
+                ),
               _tile(
                 Icons.sms_outlined,
                 'Phone verification',

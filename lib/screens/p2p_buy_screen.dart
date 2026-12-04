@@ -63,10 +63,10 @@ class _P2pBuyScreenState extends State<P2pBuyScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: BybitPalette.accent,
         onPressed: _openNewOrder,
-        icon: const Icon(Icons.add_rounded, color: Colors.black),
+        icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text(
           'New order',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
         ),
       ),
       body: SafeArea(
@@ -97,7 +97,7 @@ class _P2pBuyScreenState extends State<P2pBuyScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Send KES or USD to a Wayaki agent, upload proof of payment, and they release the crypto to your wallet once confirmed.',
+                        'Send KES or USD to a Fareenn agent, upload proof of payment, and they release the crypto to your wallet once confirmed.',
                         style: TextStyle(
                           color: BybitPalette.muted2,
                           fontSize: 13.5,

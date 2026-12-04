@@ -67,7 +67,7 @@ class _AgentFxRateScreenState extends State<AgentFxRateScreen> {
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Customers browse these rates and pick the best one. Your margin is whatever spread you set below Wayaki\'s reference rate — there\'s no separate fee.',
+                        'Customers browse these rates and pick the best one. Your margin is whatever spread you set below Fareenn\'s reference rate — there\'s no separate fee.',
                         style: TextStyle(
                           color: BybitPalette.muted2,
                           fontSize: 13,
@@ -182,7 +182,7 @@ class _DirectionCardState extends State<_DirectionCard> {
         decoration: BoxDecoration(
           color: BybitPalette.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF242832)),
+          border: Border.all(color: const Color(0xFF2C2C2E)),
         ),
         child: Row(
           children: [
@@ -211,7 +211,7 @@ class _DirectionCardState extends State<_DirectionCard> {
                   ),
                   const SizedBox(height: 3),
                   const Text(
-                    'Not enabled on your account — ask Wayaki admin to grant this product.',
+                    'Not enabled on your account — ask Fareenn admin to grant this product.',
                     style: TextStyle(color: BybitPalette.muted, fontSize: 12, height: 1.35),
                   ),
                 ],
@@ -227,7 +227,7 @@ class _DirectionCardState extends State<_DirectionCard> {
       decoration: BoxDecoration(
         color: BybitPalette.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF242832)),
+        border: Border.all(color: const Color(0xFF2C2C2E)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -7,6 +7,7 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart';
 import '../widgets/touch_scale.dart';
 import 'transaction_detail_screen.dart';
+import '../constants/brand.dart';
 
 class LedgerScreen extends StatelessWidget {
   const LedgerScreen({super.key});
@@ -146,7 +147,7 @@ class LedgerScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${transaction.id} - ${transaction.rail} - $time',
+                          '${transaction.id} - ${displayRail(transaction.rail)} - $time',
                           style: const TextStyle(
                             color: BybitPalette.muted2,
                             fontSize: 12,

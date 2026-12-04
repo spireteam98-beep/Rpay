@@ -14,7 +14,7 @@ class WayakiBackgroundGlow extends StatelessWidget {
         // Background color
         Container(color: AppTheme.darkBackground),
         
-        // Top right lime glow
+        // Top right red glow
         Positioned(
           top: -150,
           right: -100,
@@ -32,7 +32,7 @@ class WayakiBackgroundGlow extends StatelessWidget {
           ),
         ),
         
-        // Bottom left green glow
+        // Bottom left deep-red glow
         Positioned(
           bottom: -150,
           left: -100,
@@ -41,7 +41,7 @@ class WayakiBackgroundGlow extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.greenTech.withOpacity(0.15),
+              color: AppTheme.limeDeep.withOpacity(0.15),
             ),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 120, sigmaY: 120),

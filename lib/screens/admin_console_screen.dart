@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'kyc_review_screen.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
 import '../state/kash_app_state.dart';
@@ -64,7 +65,7 @@ class AdminConsoleBody extends StatelessWidget {
           decoration: BoxDecoration(
             color: BybitPalette.surface,
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0xFF242832)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,6 +143,15 @@ class AdminConsoleBody extends StatelessWidget {
         const SizedBox(height: 10),
         _metric('Limits (${appState.kycTier})', appState.kycLimitSummary),
         const SizedBox(height: 18),
+        _opsTile(
+          context,
+          Icons.how_to_reg_outlined,
+          'Customer approvals',
+          'Review KYC for customers who joined without an agent',
+          () => Navigator.of(context).push(
+            kashRoute(const KycReviewScreen(admin: true)),
+          ),
+        ),
         _opsTile(
           context,
           Icons.account_tree_outlined,
@@ -313,7 +323,7 @@ class _PlatformBalanceCardState extends State<_PlatformBalanceCard> {
       decoration: BoxDecoration(
         color: BybitPalette.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF242832)),
+        border: Border.all(color: const Color(0xFF2C2C2E)),
       ),
       child:
           _loading

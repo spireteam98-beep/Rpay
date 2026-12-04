@@ -93,13 +93,13 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
                 color: Colors.black.withOpacity(0.14),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.arrow_back_rounded, color: Colors.black),
+              child: const Icon(Icons.arrow_back_rounded, color: Colors.white),
             ),
           ),
           const Text(
             'Trending Data',
             style: TextStyle(
-              color: Colors.black,
+              color: Colors.white,
               fontSize: 19,
               fontWeight: FontWeight.w900,
             ),
@@ -111,7 +111,7 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
               color: Colors.black.withOpacity(0.14),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.info_outline_rounded, color: Colors.black),
+            child: const Icon(Icons.info_outline_rounded, color: Colors.white),
           ),
         ],
       ),
@@ -127,7 +127,7 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
             width: 26,
             height: 26,
             decoration: const BoxDecoration(
-              color: Colors.black,
+              color: Colors.white,
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -147,14 +147,14 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
           Text(
             _crypto.symbol.toUpperCase(),
             style: const TextStyle(
-              color: Colors.black,
+              color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
           ),
           const Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: Colors.black,
+            color: Colors.white,
             size: 22,
           ),
         ],

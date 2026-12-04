@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'kyc_review_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
@@ -6,6 +7,9 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart';
 import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
+import '../widgets/account_move_sheet.dart';
+import '../state/kash_app_state.dart';
+import 'package:provider/provider.dart';
 import 'agent_fx_rate_screen.dart';
 import 'agent_mobile_money_queue_screen.dart';
 import 'agent_network_screen.dart';
@@ -277,6 +281,147 @@ class _AgentScreenState extends State<AgentScreen> {
     );
   }
 
+  /// Agent account: cash float (USD/KES) + commission, separate from the
+  /// personal wallet. Cash-ins spend float, cash-outs add to it.
+  Widget _agentAccountCard(Map<String, dynamic> agent, {required double commission, required bool isActive}) {
+    double n(String k) => double.tryParse(agent[k]?.toString() ?? '') ?? 0;
+    final floatUsd = n('float_usd'), floatKes = n('float_kes');
+    final appState = context.read<KashAppState>();
+    Widget figure(String label, String value) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(color: BybitPalette.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        );
+
+    Future<void> run(Future<void> Function() action, String done) async {
+      try {
+        await action();
+        if (!mounted) return;
+        BybitToast.show(context, done);
+        await _load();
+        appState.syncFromBackend();
+      } on ApiException catch (e) {
+        if (mounted) BybitToast.show(context, e.message);
+      }
+    }
+
+    Future<void> topUp() async {
+      final me = await ApiService.me();
+      if (!mounted) return;
+      double w(String k) => double.tryParse(me?[k]?.toString() ?? '') ?? 0;
+      final pick = await showAccountMoveSheet(
+        context,
+        title: 'Top up agent float',
+        subtitle: 'From your personal wallet to your agent float. You need float to do cash-ins.',
+        available: {'USD': w('usd_balance'), 'KES': w('kes_balance')},
+        actionLabel: 'Top up float',
+      );
+      if (pick == null) return;
+      await run(() => ApiService.agentTopUp(amount: pick.amount, currency: pick.currency),
+          'Float topped up: ${pick.currency} ${pick.amount.toStringAsFixed(2)}');
+    }
+
+    Future<void> toWallet() async {
+      final source = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: BybitPalette.surface,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.account_balance_wallet_outlined, color: Colors.white),
+                title: const Text('From float', style: TextStyle(color: Colors.white)),
+                subtitle: Text('USD ${floatUsd.toStringAsFixed(2)} · KES ${floatKes.toStringAsFixed(2)}',
+                    style: const TextStyle(color: BybitPalette.muted)),
+                onTap: () => Navigator.pop(ctx, 'float'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.savings_outlined, color: Colors.white),
+                title: const Text('From commission', style: TextStyle(color: Colors.white)),
+                subtitle: Text('USD ${commission.toStringAsFixed(2)}', style: const TextStyle(color: BybitPalette.muted)),
+                onTap: () => Navigator.pop(ctx, 'commission'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null || !mounted) return;
+      final fromCommission = source == 'commission';
+      final pick = await showAccountMoveSheet(
+        context,
+        title: fromCommission ? 'Commission to wallet' : 'Float to wallet',
+        subtitle: 'Moves to your personal wallet. Instant and free.',
+        available: fromCommission ? {'USD': commission} : {'USD': floatUsd, 'KES': floatKes},
+        actionLabel: 'Move to wallet',
+      );
+      if (pick == null) return;
+      await run(
+        () => ApiService.agentToWallet(amount: pick.amount, currency: pick.currency, fromCommission: fromCommission),
+        '${pick.currency} ${pick.amount.toStringAsFixed(2)} moved to your wallet',
+      );
+    }
+
+    return BybitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.account_balance_rounded, color: BybitPalette.accentIcon, size: 20),
+              SizedBox(width: 8),
+              Text('Agent account', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            figure('Float USD', '\$${floatUsd.toStringAsFixed(2)}'),
+            figure('Float KES', 'KES ${floatKes.toStringAsFixed(2)}'),
+            figure('Commission', '\$${commission.toStringAsFixed(2)}'),
+          ]),
+          const SizedBox(height: 8),
+          const Text(
+            'Separate from your personal wallet. Cash-ins use your float; cash-outs add to it.',
+            style: TextStyle(color: BybitPalette.muted, fontSize: 12),
+          ),
+          if (isActive) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: BybitPrimaryButton(label: 'Top up float', onTap: topUp)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TouchScale(
+                    onTap: toWallet,
+                    child: Container(
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: BybitPalette.accent),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Text('Move to wallet',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _dashboard(Map<String, dynamic> agent) {
     final code = agent['agent_code'] as String? ?? '';
     final balance = double.tryParse(agent['commission_balance']?.toString() ?? '') ?? 0;
@@ -380,7 +525,7 @@ class _AgentScreenState extends State<AgentScreen> {
                       const Text(
                         'Agent code',
                         style: TextStyle(
-                          color: Colors.black54,
+                          color: Colors.white70,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -389,7 +534,7 @@ class _AgentScreenState extends State<AgentScreen> {
                       Text(
                         code,
                         style: const TextStyle(
-                          color: Colors.black,
+                          color: Colors.white,
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1.5,
@@ -398,36 +543,47 @@ class _AgentScreenState extends State<AgentScreen> {
                     ],
                   ),
                 ),
-                const Icon(Icons.copy_rounded, color: Colors.black, size: 22),
+                const Icon(Icons.copy_rounded, color: Colors.white, size: 22),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        BybitCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Commission balance',
-                style: TextStyle(
-                  color: BybitPalette.muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
+        if (isActive) ...[
+          const SizedBox(height: 12),
+          TouchScale(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const KycReviewScreen()),
+            ),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0x14FFFFFF),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0x1FFFFFFF)),
               ),
-              const SizedBox(height: 6),
-              Text(
-                '\$${balance.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                ),
+              child: const Row(
+                children: [
+                  Icon(Icons.how_to_reg_outlined, color: BybitPalette.accentIcon),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Customer approvals',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: BybitPalette.muted),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
+        const SizedBox(height: 16),
+        _agentAccountCard(agent, commission: balance, isActive: isActive),
         const SizedBox(height: 20),
         if (isActive)
           Row(
@@ -462,7 +618,7 @@ class _AgentScreenState extends State<AgentScreen> {
               decoration: BoxDecoration(
                 color: BybitPalette.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF242832)),
+                border: Border.all(color: const Color(0xFF2C2C2E)),
               ),
               child: Row(
                 children: [
@@ -503,7 +659,7 @@ class _AgentScreenState extends State<AgentScreen> {
                 decoration: BoxDecoration(
                   color: BybitPalette.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF242832)),
+                  border: Border.all(color: const Color(0xFF2C2C2E)),
                 ),
                 child: Row(
                   children: [
@@ -545,7 +701,7 @@ class _AgentScreenState extends State<AgentScreen> {
                 decoration: BoxDecoration(
                   color: BybitPalette.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF242832)),
+                  border: Border.all(color: const Color(0xFF2C2C2E)),
                 ),
                 child: Row(
                   children: [
@@ -586,7 +742,7 @@ class _AgentScreenState extends State<AgentScreen> {
               decoration: BoxDecoration(
                 color: BybitPalette.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF242832)),
+                border: Border.all(color: const Color(0xFF2C2C2E)),
               ),
               child: Row(
                 children: [
@@ -626,7 +782,7 @@ class _AgentScreenState extends State<AgentScreen> {
               decoration: BoxDecoration(
                 color: BybitPalette.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF242832)),
+                border: Border.all(color: const Color(0xFF2C2C2E)),
               ),
               child: Row(
                 children: [
@@ -796,7 +952,7 @@ class _AssistButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: BybitPalette.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFF242832)),
+          border: Border.all(color: const Color(0xFF2C2C2E)),
         ),
         child: Column(
           children: [
@@ -1007,7 +1163,7 @@ class _ProductCheckbox extends StatelessWidget {
           color: BybitPalette.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: value ? BybitPalette.accent : const Color(0xFF242832),
+            color: value ? BybitPalette.accent : const Color(0xFF2C2C2E),
           ),
         ),
         child: Row(
@@ -1027,7 +1183,7 @@ class _ProductCheckbox extends StatelessWidget {
               ),
               child:
                   value
-                      ? const Icon(Icons.check_rounded, color: Colors.black, size: 16)
+                      ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
                       : null,
             ),
             const SizedBox(width: 12),

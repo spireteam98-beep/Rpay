@@ -427,7 +427,7 @@ class _BuyScreenState extends State<BuyScreen> {
             ),
           ),
           BybitInfoLine('Processing time', _processingTime),
-          const BybitInfoLine('Rail', 'Wayaki custody'),
+          const BybitInfoLine('Rail', 'Fareenn custody'),
           const BybitInfoLine('Status', 'Ready'),
         ],
       ),
@@ -620,7 +620,7 @@ class _BuyScreenState extends State<BuyScreen> {
                     backgroundColor: BybitPalette.accent,
                     child: Icon(
                       Icons.check_rounded,
-                      color: Colors.black,
+                      color: Colors.white,
                       size: 38,
                     ),
                   ),

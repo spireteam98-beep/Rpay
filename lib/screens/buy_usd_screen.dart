@@ -61,10 +61,10 @@ class _BuyUsdScreenState extends State<BuyUsdScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: BybitPalette.accent,
         onPressed: _openNewOrder,
-        icon: const Icon(Icons.add_rounded, color: Colors.black),
+        icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text(
           'New order',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
         ),
       ),
       body: SafeArea(
@@ -95,7 +95,7 @@ class _BuyUsdScreenState extends State<BuyUsdScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Send KES to a Wayaki agent, upload proof of payment, and they top up your USD wallet once confirmed.',
+                        'Send KES to a Fareenn agent, upload proof of payment, and they top up your USD wallet once confirmed.',
                         style: TextStyle(
                           color: BybitPalette.muted2,
                           fontSize: 13.5,

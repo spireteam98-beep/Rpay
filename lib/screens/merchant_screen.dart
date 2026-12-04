@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
+import 'card_charge_screen.dart';
 
 /// The shareable, scannable URL for a till — encoded into the QR code and
 /// shown as a copyable link. Any phone's camera app can open this directly
@@ -201,6 +202,20 @@ class _MerchantScreenState extends State<MerchantScreen> {
             ),
           ),
         ],
+        if (isActive) ...[
+          const SizedBox(height: 20),
+          BybitPrimaryButton(
+            label: 'Charge a Fareenn card',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CardChargeScreen(
+                  merchantId: merchant['id'] as String,
+                  merchantName: name,
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         Center(
           child: Container(
@@ -244,7 +259,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
             decoration: BoxDecoration(
               color: BybitPalette.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF242832)),
+              border: Border.all(color: const Color(0xFF2C2C2E)),
             ),
             child: Row(
               children: [
@@ -289,7 +304,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
             decoration: BoxDecoration(
               color: BybitPalette.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF242832)),
+              border: Border.all(color: const Color(0xFF2C2C2E)),
             ),
             child: Row(
               children: [

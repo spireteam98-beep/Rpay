@@ -115,7 +115,7 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
           decoration: BoxDecoration(
             color: BybitPalette.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF242832)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: Row(
             children: [
@@ -242,7 +242,7 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
         const CircleAvatar(
           radius: 40,
           backgroundColor: BybitPalette.accent,
-          child: Icon(Icons.check_rounded, color: Colors.black, size: 40),
+          child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
         ),
         const SizedBox(height: 20),
         const Text(

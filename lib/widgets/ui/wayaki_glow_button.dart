@@ -28,11 +28,14 @@ class _WayakiGlowButtonState extends State<WayakiGlowButton> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final bool isDisabled = widget.onPressed == null || widget.isLoading;
+    final bool isUnavailable = widget.onPressed == null && !widget.isLoading;
 
     Color backgroundColor = widget.isPrimary ? AppTheme.primaryColor : Colors.transparent;
     Color textColor = widget.isPrimary ? AppTheme.onLime : Colors.white;
     
-    if (isDisabled && widget.isPrimary) {
+    // Keep loading primary actions red with a white spinner. Treating loading
+    // like a disabled state made the spinner inherit a low-contrast grey.
+    if (isUnavailable && widget.isPrimary) {
       backgroundColor = AppTheme.cardLightBackground;
       textColor = AppTheme.textGrey;
     }

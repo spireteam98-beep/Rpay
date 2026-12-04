@@ -6,38 +6,38 @@ import 'package:google_fonts/google_fonts.dart';
 /// pill geometry and calm typography. Inspired by Revolut <18.
 class AppTheme {
   // ── Core palette ────────────────────────────────────────────────
-  /// Neon yellow-lime — the signature accent (balanced yellow-green).
-  static const Color primaryColor = Color(0xFFDDF716);
+  /// Brand red — the signature accent.
+  static const Color primaryColor = Color(0xFFE60000);
   static const Color secondaryColor = Color(0xFF141518);
-  static const Color accentColor = Color(0xFFDDF716);
+  static const Color accentColor = Color(0xFFE60000);
 
-  /// Yellow-green blend companions for gradients / glows.
-  static const Color limeSoft = Color(0xFFEBFF66);
-  static const Color limeDeep = Color(0xFFA9CE13);
-  static const Color greenTech = Color(0xFF2ED17C); // teal-green mix tone
+  /// Red blend companions for gradients / glows.
+  static const Color limeSoft = Color(0xFFFF4D4D);
+  static const Color limeDeep = Color(0xFFB80000);
+  static const Color greenTech = Color(0xFF00D348); // positive green
 
   // ── Backgrounds — pure-black base like the reference ───────────
-  static const Color darkBackground = Color(0xFF050506);
-  static const Color cardDarkBackground = Color(0xFF101012);
-  static const Color cardLightBackground = Color(0xFF1A1B1E);
+  static const Color darkBackground = Color(0xFF0D0D0D);
+  static const Color cardDarkBackground = Color(0xFF1C1C1E);
+  static const Color cardLightBackground = Color(0xFF2A2A2C);
   static const Color glassStroke = Color(0x14FFFFFF); // 8% white hairline
 
   // ── Text ───────────────────────────────────────────────────────
   static const Color textWhite = Color(0xFFF7F7F5);
-  static const Color textGrey = Color(0xFF8A8F98);
-  static const Color textLightGrey = Color(0xFFC2C6CE);
+  static const Color textGrey = Color(0xFF9A9A9F);
+  static const Color textLightGrey = Color(0xFFC7C7CC);
 
-  /// Ink used on top of lime surfaces.
-  static const Color onLime = Color(0xFF0D0F04);
+  /// Ink used on top of primary red surfaces.
+  static const Color onLime = Color(0xFFFFFFFF);
 
   // ── Signals ────────────────────────────────────────────────────
   static const Color priceUp = Color(0xFF35D07F);
   static const Color priceDown = Color(0xFFFF5C5C);
 
-  // ── Charts — lime line over a teal-green fade (mixed tones) ────
-  static const Color chartLine = Color(0xFFDDF716);
-  static const Color chartGradientStart = Color(0x552ED17C);
-  static const Color chartGradientEnd = Color(0x002ED17C);
+  // ── Charts — red line over a red fade ────
+  static const Color chartLine = Color(0xFFE60000);
+  static const Color chartGradientStart = Color(0x55E60000);
+  static const Color chartGradientEnd = Color(0x00E60000);
 
   // ── Geometry ───────────────────────────────────────────────────
   static const double rCard = 24;
@@ -64,7 +64,7 @@ class AppTheme {
 
   /// Soft glass tile used for lists, sheets and secondary cards.
   static BoxDecoration glassCard = BoxDecoration(
-    color: const Color(0xFF101012),
+    color: const Color(0xFF1C1C1E),
     borderRadius: BorderRadius.circular(rCard),
     border: Border.all(color: glassStroke),
   );
@@ -72,7 +72,7 @@ class AppTheme {
   /// Dark card with a thin lime outline and soft glow — the
   /// "Account Balance" card treatment from the reference design.
   static BoxDecoration glowCard = BoxDecoration(
-    color: const Color(0xFF0C0D0E),
+    color: const Color(0xFF1C1C1E),
     borderRadius: BorderRadius.circular(rCard),
     border: Border.all(color: primaryColor.withOpacity(0.55), width: 1),
     boxShadow: [
@@ -196,7 +196,7 @@ class AppTheme {
       ),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-      backgroundColor: Color(0xF7070708),
+      backgroundColor: Color(0xFF151515),
       selectedItemColor: primaryColor,
       unselectedItemColor: textGrey,
       type: BottomNavigationBarType.fixed,

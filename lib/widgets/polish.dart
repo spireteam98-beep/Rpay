@@ -152,7 +152,7 @@ class _BybitShimmerState extends State<BybitShimmer>
                 end: Alignment(-0.6 + slide * 3.2, 0),
                 colors: const [
                   BybitPalette.surface2,
-                  Color(0xFF3A3F48),
+                  Color(0xFF3A3A3C),
                   BybitPalette.surface2,
                 ],
               ).createShader(bounds);

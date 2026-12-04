@@ -11,6 +11,7 @@ import '../widgets/pin_keypad.dart';
 import '../widgets/receipt_dialog.dart';
 import '../widgets/receipt_ticket.dart';
 import '../widgets/touch_scale.dart';
+import '../constants/brand.dart';
 
 class SendMoneyScreen extends StatefulWidget {
   final KashAccount? sourceAccount;
@@ -229,7 +230,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       case 'M-Pesa Till':
         return 'Till number';
       default:
-        return 'Wayaki number or email';
+        return 'Fareenn number or email';
     }
   }
 
@@ -361,7 +362,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color:
-                  selected ? BybitPalette.accent : const Color(0xFF242832),
+                  selected ? BybitPalette.accent : const Color(0xFF2C2C2E),
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -384,7 +385,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  option.name,
+                  displayRail(option.name),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14.5,
@@ -450,7 +451,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
                     color: BybitPalette.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: selected ? BybitPalette.accent : const Color(0xFF242832),
+                      color: selected ? BybitPalette.accent : const Color(0xFF2C2C2E),
                       width: selected ? 1.6 : 1,
                     ),
                   ),
@@ -648,7 +649,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       statusTitle: result.pending ? 'Payment Queued' : 'Payment Success',
       reference: result.transactionId ?? _nextFallbackReference(),
       dateTime: DateFormat('d MMM yyyy, hh:mm a').format(DateTime.now()),
-      paymentMethod: _rail,
+      paymentMethod: displayRail(_rail),
       details: [
         ReceiptLine('Sent to', recipient),
         if (result.pending) ReceiptLine('Status', 'Waiting for an agent'),
@@ -772,7 +773,7 @@ class _PaymentConfirmationSheetState extends State<_PaymentConfirmationSheet> {
                   ),
                   const SizedBox(height: 3),
                   const Text(
-                    'Note: Wayaki transfer',
+                    'Note: Fareenn transfer',
                     style: TextStyle(color: BybitPalette.muted, fontSize: 12),
                   ),
                 ],

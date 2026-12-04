@@ -19,10 +19,10 @@ import 'swap_screen.dart';
 class HomeDashboardScreen extends StatelessWidget {
   const HomeDashboardScreen({super.key});
 
-  static const Color _lime = Color(0xFFDDF716);
-  static const Color _limeDark = Color(0xFFA9CE13);
-  static const Color _panel = Color(0xFF111214);
-  static const Color _panel2 = Color(0xFF1E2024);
+  static const Color _lime = Color(0xFFE60000); // Vodafone Red
+  static const Color _limeDark = Color(0xFFB30000); // Dark Red
+  static const Color _panel = Color(0xFF1C1C1E);
+  static const Color _panel2 = Color(0xFF2A2A2C);
   static const Color _muted = Color(0xFF7B8089);
 
   @override
@@ -69,11 +69,11 @@ class HomeDashboardScreen extends StatelessWidget {
             height: 30,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(colors: [Color(0xFFFFA733), _limeDark]),
+              gradient: LinearGradient(colors: [_lime, _limeDark]),
             ),
             child: const Icon(
               Icons.person_rounded,
-              color: Colors.black,
+              color: Colors.white,
               size: 18,
             ),
           ),
@@ -84,12 +84,12 @@ class HomeDashboardScreen extends StatelessWidget {
             height: 34,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFF1B1C20),
+              color: const Color(0xFF242426),
               borderRadius: BorderRadius.circular(100),
             ),
             child: const Row(
               children: [
-                Icon(Icons.search_rounded, color: Color(0xFF555A63), size: 18),
+                Icon(Icons.search_rounded, color: Color(0xFF6E6E73), size: 18),
                 SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -97,7 +97,7 @@ class HomeDashboardScreen extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Color(0xFF555A63),
+                      color: Color(0xFF6E6E73),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -248,7 +248,7 @@ class HomeDashboardScreen extends StatelessWidget {
                   child: const Text(
                     'Deposit',
                     style: TextStyle(
-                      color: Colors.black,
+                      color: Colors.white,
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
                     ),

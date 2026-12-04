@@ -118,7 +118,7 @@ class _WalletIdSetupScreenState extends State<WalletIdSetupScreen> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'This is what you\'ll share so other Wayaki users can send you money.',
+                'This is what you\'ll share so other Fareenn users can send you money.',
                 style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
               ),
               const SizedBox(height: 24),
@@ -174,7 +174,7 @@ class _WalletIdSetupScreenState extends State<WalletIdSetupScreen> {
           color: BybitPalette.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: active ? BybitPalette.accent : const Color(0xFF242832),
+            color: active ? BybitPalette.accent : const Color(0xFF2C2C2E),
             width: active ? 1.4 : 1,
           ),
         ),

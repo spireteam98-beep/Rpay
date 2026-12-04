@@ -44,7 +44,7 @@ class SplitCardFormState extends State<SplitCardForm> {
           decoration: BoxDecoration(
             color: BybitPalette.surface2,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF2A2E35)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

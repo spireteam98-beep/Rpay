@@ -4,19 +4,30 @@ import '../constants/app_theme.dart';
 import 'touch_scale.dart';
 
 class BybitPalette {
-  static const bg = Color(0xFF000000);
-  static const surface = Color(0xFF14171C);
-  static const surface2 = Color(0xFF1E2227);
-  static const input = Color(0xFF272A2F);
-  static const segment = Color(0xFF23262C);
-  static const selected = Color(0xFF4B525F);
-  static const muted = Color(0xFF80848D);
-  static const muted2 = Color(0xFF777B84);
+  // Neutral charcoal scale — matched to the red-header wallet reference:
+  // near-black canvas, soft graphite cards, lighter graphite icon tiles.
+  static const bg = Color(0xFF0D0D0D);
+  static const surface = Color(0xFF1C1C1E);
+  static const surface2 = Color(0xFF2A2A2C);
+  static const input = Color(0xFF2A2A2C);
+  static const segment = Color(0xFF242426);
+  static const selected = Color(0xFF3A3A3C);
+  static const muted = Color(0xFF9A9A9F);
+  static const muted2 = Color(0xFF8E8E93);
+  static const hairline = Color(0xFF2C2C2E);
 
-  /// Wayaki's signature neon-lime brand accent (matches [AppTheme.primaryColor]).
-  static const accent = Color(0xFFDDF716);
+  /// Brand red (matches [AppTheme.primaryColor]).
+  static const accent = Color(0xFFE60000);
+  static const accentDeep = Color(0xFFB80000);
+  static const accentSoft = Color(0xFFFF4D4D);
+
+  /// Icon tint on dark tiles — a lighter coral so red icons stay legible.
+  static const accentIcon = Color(0xFFFF5A4E);
   static const green = Color(0xFF20C997);
   static const red = Color(0xFFFF4D57);
+
+  /// Incoming money — the soft sky blue used for credits in the reference.
+  static const credit = Color(0xFF6CB8F2);
 }
 
 /// Dips inward at the top-center (peaking near the left/right edges) and
@@ -647,13 +658,13 @@ class BybitPrimaryButton extends StatelessWidget {
         height: 58,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: enabled ? BybitPalette.accent : const Color(0xFF333843),
+          color: enabled ? BybitPalette.accent : const Color(0xFF3A3A3C),
           borderRadius: BorderRadius.circular(100),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: enabled ? Colors.black : BybitPalette.muted,
+            color: enabled ? Colors.white : BybitPalette.muted,
             fontSize: 18,
             fontWeight: FontWeight.w900,
           ),

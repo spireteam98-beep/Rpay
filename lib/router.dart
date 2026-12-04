@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/auth/welcome_screen.dart';
-import 'screens/auth/login_screen.dart';
-import 'screens/auth/signup_screen.dart';
+import 'screens/auth/unlock_screen.dart';
+import 'screens/auth/email_verify_screen.dart';
 import 'screens/main_navigation.dart';
 import 'screens/pay_merchant_screen.dart';
 import 'services/auth_service.dart';
@@ -77,7 +78,14 @@ final appRouter = GoRouter(
     final signedIn = AuthService.isSignedIn;
     final isGoingToAuth = state.matchedLocation == '/' || 
                           state.matchedLocation == '/login' || 
-                          state.matchedLocation == '/signup';
+                          state.matchedLocation == '/signup' ||
+                          state.matchedLocation == '/email_verify';
+                          
+    // Intercept native form submission from landing page
+    if (!signedIn && state.uri.queryParameters['screen'] == 'email_verify') {
+      final email = state.uri.queryParameters['Email'] ?? state.uri.queryParameters['email'] ?? '';
+      return '/email_verify?email=${Uri.encodeComponent(email)}';
+    }
                           
     // Handle deep links like ?pay=<till>
     if (state.uri.queryParameters.containsKey('pay') && signedIn) {
@@ -93,6 +101,19 @@ final appRouter = GoRouter(
         return '/signup';
       }
       return '/';
+    }
+
+    // App lock: Face ID / fingerprint (or PIN) once per cold start when the
+    // user turned biometric unlock on. Mobile only — no sensors on web.
+    final needsUnlock = signedIn &&
+        !kIsWeb &&
+        AuthService.biometricLock &&
+        !AuthService.unlockedThisSession;
+    if (needsUnlock && state.matchedLocation != '/unlock') {
+      return '/unlock';
+    }
+    if (!needsUnlock && state.matchedLocation == '/unlock') {
+      return signedIn ? '/home' : '/';
     }
 
     if (signedIn && isGoingToAuth) {
@@ -115,7 +136,8 @@ final appRouter = GoRouter(
       pageBuilder: (context, state) => buildKashTransition(
         context: context,
         state: state,
-        child: const LoginScreen(),
+        // Google sign-in covers both login and signup.
+        child: const WelcomeScreen(),
       ),
     ),
     GoRoute(
@@ -123,7 +145,26 @@ final appRouter = GoRouter(
       pageBuilder: (context, state) => buildKashTransition(
         context: context,
         state: state,
-        child: const SignupScreen(),
+        child: const WelcomeScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/email_verify',
+      pageBuilder: (context, state) {
+        final email = state.uri.queryParameters['email'] ?? '';
+        return buildKashTransition(
+          context: context,
+          state: state,
+          child: EmailVerifyScreen(email: email),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/unlock',
+      pageBuilder: (context, state) => buildKashTransition(
+        context: context,
+        state: state,
+        child: const UnlockScreen(),
       ),
     ),
     GoRoute(

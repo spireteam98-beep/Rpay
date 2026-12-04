@@ -99,7 +99,7 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> with SingleTickerPr
               ),
             ),
             const Text(
-              'Install Wayaki',
+              'Install Fareenn',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 22,
@@ -167,7 +167,7 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> with SingleTickerPr
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryColor,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -261,7 +261,7 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> with SingleTickerPr
                     onPressed: _handleInstall,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryColor,
-                      foregroundColor: Colors.black,
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
                       minimumSize: const Size(0, 36),
                       shape: RoundedRectangleBorder(

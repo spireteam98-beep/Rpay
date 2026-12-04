@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/bybit_wallet_ui.dart';
 import '../../widgets/kash_widgets.dart';
-import 'wallet_id_setup_screen.dart';
 
 /// Confirms the email address collected at signup with a 4-digit code
 /// (sent via Resend). Entered into a plain text field — using the device's
@@ -76,20 +77,38 @@ class _EmailVerifyScreenState extends State<EmailVerifyScreen> {
   Future<void> _verify([String? code]) async {
     if (_verifying) return;
     setState(() => _verifying = true);
+    final codeString = code ?? _codeController.text;
     try {
-      final verified = await ApiService.verifyEmail(
-        code ?? _codeController.text,
-      );
-      if (!mounted) return;
-      if (!verified) {
-        setState(() => _verifying = false);
-        _codeController.clear();
-        _showMessage('Incorrect code. Try again.');
-        return;
+      if (!AuthService.isSignedIn) {
+        // Frictionless passwordless signup flow
+        final signedIn = await ApiService.verifyLoginOtp(
+          email: widget.email,
+          code: codeString,
+        );
+        if (!mounted) return;
+        if (signedIn == true) {
+          await AuthService.signInBackendUser(email: widget.email);
+          if (!mounted) return;
+          context.go('/home');
+          return;
+        } else {
+          setState(() => _verifying = false);
+          _codeController.clear();
+          _showMessage('Incorrect code. Try again.');
+          return;
+        }
+      } else {
+        // Traditional verifyEmail (already authenticated)
+        final verified = await ApiService.verifyEmail(codeString);
+        if (!mounted) return;
+        if (!verified) {
+          setState(() => _verifying = false);
+          _codeController.clear();
+          _showMessage('Incorrect code. Try again.');
+          return;
+        }
+        context.go('/home');
       }
-      Navigator.of(
-        context,
-      ).push(kashRoute(WalletIdSetupScreen(email: widget.email)));
     } on ApiException catch (err) {
       if (!mounted) return;
       _codeController.clear();
@@ -102,7 +121,11 @@ class _EmailVerifyScreenState extends State<EmailVerifyScreen> {
   Future<void> _resend() async {
     setState(() => _resending = true);
     try {
-      await ApiService.requestEmailOtp();
+      if (!AuthService.isSignedIn) {
+        await ApiService.requestLoginOtp(email: widget.email);
+      } else {
+        await ApiService.requestEmailOtp();
+      }
       if (!mounted) return;
       _showMessage('New code sent to ${widget.email}.');
       _startCooldown();

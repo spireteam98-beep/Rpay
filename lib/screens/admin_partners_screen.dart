@@ -221,7 +221,7 @@ class _AgentsTabState extends State<_AgentsTab> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: BybitPalette.accent,
         onPressed: _openCreateSheet,
-        child: const Icon(Icons.add_rounded, color: Colors.black),
+        child: const Icon(Icons.add_rounded, color: Colors.white),
       ),
       body: RefreshIndicator(
         color: BybitPalette.accent,
@@ -694,7 +694,7 @@ class _ProductsSheetState extends State<_ProductsSheet> {
               ),
               child:
                   value
-                      ? const Icon(Icons.check_rounded, color: Colors.black, size: 16)
+                      ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
                       : null,
             ),
             const SizedBox(width: 12),
@@ -823,7 +823,7 @@ class _CreateAgentSheetState extends State<_CreateAgentSheet> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Onboard an existing Wayaki user as a pre-approved agent.',
+            'Onboard an existing Fareenn user as a pre-approved agent.',
             style: TextStyle(color: BybitPalette.muted2, fontSize: 13),
           ),
           const SizedBox(height: 20),
@@ -1015,7 +1015,7 @@ class _MerchantsTabState extends State<_MerchantsTab> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: BybitPalette.accent,
         onPressed: _openCreateSheet,
-        child: const Icon(Icons.add_rounded, color: Colors.black),
+        child: const Icon(Icons.add_rounded, color: Colors.white),
       ),
       body: RefreshIndicator(
         color: BybitPalette.accent,
@@ -1252,7 +1252,7 @@ class _CreateMerchantSheetState extends State<_CreateMerchantSheet> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Onboard an existing Wayaki user as a pre-approved merchant.',
+            'Onboard an existing Fareenn user as a pre-approved merchant.',
             style: TextStyle(color: BybitPalette.muted2, fontSize: 13),
           ),
           const SizedBox(height: 20),

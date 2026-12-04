@@ -147,7 +147,7 @@ class CryptoListItem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: crypto.isPriceUp ? BybitPalette.accent : BybitPalette.red,
+        color: crypto.isPriceUp ? BybitPalette.green : BybitPalette.red,
         borderRadius: BorderRadius.circular(100),
       ),
       child: Text(
@@ -155,7 +155,7 @@ class CryptoListItem extends StatelessWidget {
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w800,
-          color: crypto.isPriceUp ? Colors.black : Colors.white,
+          color: Colors.white,
         ),
       ),
     );

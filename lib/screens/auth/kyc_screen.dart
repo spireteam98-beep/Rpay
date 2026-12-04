@@ -155,7 +155,7 @@ class _KycScreenState extends State<KycScreen> {
                     backgroundColor: BybitPalette.accent,
                     child: Icon(
                       Icons.check_rounded,
-                      color: Colors.black,
+                      color: Colors.white,
                       size: 40,
                     ),
                   ),
@@ -212,7 +212,7 @@ class _KycScreenState extends State<KycScreen> {
               ),
               child: Icon(
                 done ? Icons.check_rounded : icon,
-                color: done ? Colors.black : BybitPalette.accent,
+                color: done ? Colors.white : BybitPalette.accent,
                 size: 21,
               ),
             ),

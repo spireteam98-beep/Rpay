@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/api_service.dart';
+import '../services/biometric_service.dart';
 import '../state/kash_app_state.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/pin_keypad.dart';
@@ -118,10 +119,31 @@ class SecurityScreen extends StatelessWidget {
               const SizedBox(height: 10),
               _toggleRow(
                 icon: Icons.fingerprint_rounded,
-                title: 'Biometric login',
-                subtitle: 'Use your device\'s screen lock, where supported',
+                title: 'Face ID / fingerprint',
+                subtitle: 'Unlock Fareenn with biometrics, PIN as backup',
                 checked: appState.biometricEnabled,
-                onChanged: appState.setBiometricEnabled,
+                onChanged: (value) async {
+                  if (!value) {
+                    appState.setBiometricEnabled(false);
+                    return;
+                  }
+                  final support = await BiometricService.check();
+                  if (!support.available) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'No Face ID or fingerprint is set up on this device.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  final ok = await BiometricService.authenticate(
+                    'Confirm it’s you to turn on biometric unlock',
+                  );
+                  if (ok) appState.setBiometricEnabled(true);
+                },
               ),
               _toggleRow(
                 icon: Icons.phonelink_lock_rounded,
@@ -191,7 +213,7 @@ class SecurityScreen extends StatelessWidget {
           decoration: BoxDecoration(
             color: BybitPalette.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF242832)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: Row(
             children: [

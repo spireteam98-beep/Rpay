@@ -176,7 +176,7 @@ class KycLimitsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: BybitPalette.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF242832)),
+        border: Border.all(color: const Color(0xFF2C2C2E)),
       ),
       child: Row(
         children: [

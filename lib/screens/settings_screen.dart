@@ -84,7 +84,7 @@ class SettingsScreen extends StatelessWidget {
                 context,
                 Icons.delete_outline_rounded,
                 'Delete account',
-                'Permanently close your Wayaki account',
+                'Permanently close your Fareenn account',
                 onTap: () => _confirmDeleteAccount(context),
                 destructive: true,
               ),
@@ -106,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(color: Colors.white),
             ),
             content: const Text(
-              'This closes your Wayaki account and signs you out on every '
+              'This closes your Fareenn account and signs you out on every '
               'device. Financial and identity records we\'re legally required '
               'to retain will be kept for the mandated period and then '
               'deleted — see our Privacy Policy for details. This can\'t be '
@@ -351,7 +351,7 @@ class _PersonalDetailsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: BybitPalette.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF242832)),
+        border: Border.all(color: const Color(0xFF2C2C2E)),
       ),
       child: Row(
         children: [
@@ -813,7 +813,7 @@ class _NotificationsScreen extends StatelessWidget {
           decoration: BoxDecoration(
             color: BybitPalette.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF242832)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: Row(
             children: [

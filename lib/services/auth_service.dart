@@ -1,10 +1,17 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'google_auth_service.dart';
+import 'realtime_service.dart';
 
 class AuthService {
   static const _signedInKey = 'auth_signed_in';
   static const _fullNameKey = 'auth_full_name';
   static const _emailKey = 'auth_email';
   static const _phoneKey = 'auth_phone';
+  static const _biometricLockKey = 'auth_biometric_lock';
+
+  /// Set once the user passes the biometric/PIN unlock screen; cleared on
+  /// every cold start because it only lives in memory.
+  static bool unlockedThisSession = false;
 
   static late SharedPreferences _prefs;
 
@@ -57,7 +64,31 @@ class AuthService {
     await _prefs.setBool(_signedInKey, true);
   }
 
+  /// Whether the app asks for Face ID / fingerprint (or the PIN) on launch.
+  static bool get biometricLock => _prefs.getBool(_biometricLockKey) ?? false;
+
+  static Future<void> setBiometricLock(bool value) async {
+    await _prefs.setBool(_biometricLockKey, value);
+  }
+
+  /// Marks onboarding finished after Google sign-in → profile → PIN.
+  static Future<void> completeGoogleSignIn({
+    required String fullName,
+    required String email,
+    required String phoneNumber,
+  }) async {
+    await _prefs.setString(_fullNameKey, fullName.trim());
+    await _prefs.setString(_emailKey, email.trim().toLowerCase());
+    await _prefs.setString(_phoneKey, phoneNumber.trim());
+    await _prefs.setBool(_signedInKey, true);
+    unlockedThisSession = true;
+  }
+
   static Future<void> signOut() async {
+    RealtimeService.instance.stop(); // close the live notification stream
     await _prefs.setBool(_signedInKey, false);
+    await _prefs.setBool(_biometricLockKey, false);
+    unlockedThisSession = false;
+    await GoogleAuthService.signOut();
   }
 }

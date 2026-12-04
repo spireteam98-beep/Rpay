@@ -78,7 +78,7 @@ class _CodeBoxesInputState extends State<CodeBoxesInput> {
                     color:
                         active
                             ? BybitPalette.accent
-                            : const Color(0xFF242832),
+                            : const Color(0xFF2C2C2E),
                     width: active ? 1.4 : 1,
                   ),
                 ),

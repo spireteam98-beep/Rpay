@@ -5,6 +5,7 @@ import '../models/ledger_entry.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
+import '../constants/brand.dart';
 
 /// Receipt-style detail for a single ledger transaction — fed directly by
 /// the [LedgerTransaction] already loaded in [KashAppState.ledgerTransactions],
@@ -81,7 +82,7 @@ class TransactionDetailScreen extends StatelessWidget {
               const SizedBox(height: 18),
               _field('Status', transaction.status),
               const SizedBox(height: 10),
-              _field('Rail', transaction.rail),
+              _field('Rail', displayRail(transaction.rail)),
               const SizedBox(height: 10),
               TouchScale(
                 onTap: () {
@@ -126,7 +127,7 @@ class TransactionDetailScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: BybitPalette.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF242832)),
+        border: Border.all(color: const Color(0xFF2C2C2E)),
       ),
       child: Row(
         children: [

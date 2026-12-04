@@ -63,7 +63,7 @@ class AccountDetailScreen extends StatelessWidget {
           color:
               account.type == KashAccountType.crypto
                   ? BybitPalette.accent.withOpacity(0.4)
-                  : const Color(0xFF242832),
+                  : const Color(0xFF2C2C2E),
         ),
       ),
       child: Column(
@@ -144,7 +144,7 @@ class AccountDetailScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: BybitPalette.surface,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFF242832)),
+          border: Border.all(color: const Color(0xFF2C2C2E)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

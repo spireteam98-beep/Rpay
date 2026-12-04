@@ -211,7 +211,7 @@ class SplitCardFormState extends State<SplitCardForm> {
           decoration: BoxDecoration(
             color: BybitPalette.surface2,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF2A2E35)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,7 +304,7 @@ class _BrandBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: BybitPalette.input,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: const Color(0xFF33373E)),
+        border: Border.all(color: const Color(0xFF3A3A3C)),
       ),
       child: Text(
         label,

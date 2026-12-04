@@ -38,7 +38,7 @@ class ReceiveScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Share this so other Wayaki users can send you money instantly — no address needed.',
+                'Share this so other Fareenn users can send you money instantly — no address needed.',
                 style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
               ),
               const SizedBox(height: 16),
@@ -272,7 +272,7 @@ class ReceiveScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: BybitPalette.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF242832)),
+              border: Border.all(color: const Color(0xFF2C2C2E)),
             ),
             child: Row(
               children: [

@@ -366,7 +366,7 @@ class _TradingScreenState extends State<TradingScreen> {
         child: Text(
           _selectedCrypto.symbol.substring(0, 1).toUpperCase(),
           style: const TextStyle(
-            color: Colors.black,
+            color: Colors.white,
             fontWeight: FontWeight.w900,
             fontSize: 14,
           ),
@@ -442,7 +442,7 @@ class _TradingScreenState extends State<TradingScreen> {
       decoration: BoxDecoration(
         color: BybitPalette.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFF242832)),
+        border: Border.all(color: const Color(0xFF2C2C2E)),
       ),
       child: LineChart(
         LineChartData(
@@ -735,7 +735,7 @@ class _TradingScreenState extends State<TradingScreen> {
           decoration: BoxDecoration(
             color: BybitPalette.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF242832)),
+            border: Border.all(color: const Color(0xFF2C2C2E)),
           ),
           child: const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1072,7 +1072,7 @@ class _TradingScreenState extends State<TradingScreen> {
                 child: Text(
                   crypto.symbol.substring(0, 1).toUpperCase(),
                   style: const TextStyle(
-                    color: Colors.black,
+                    color: Colors.white,
                     fontWeight: FontWeight.w900,
                     fontSize: 11,
                   ),
@@ -1291,7 +1291,7 @@ class _TradingScreenState extends State<TradingScreen> {
                           child: const Text(
                             'Confirm',
                             style: TextStyle(
-                              color: Colors.black,
+                              color: Colors.white,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
@@ -1397,7 +1397,7 @@ class _TradingScreenState extends State<TradingScreen> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'This is part of the Wayaki Phase 2 roadmap.',
+              'This is part of the Fareenn Phase 2 roadmap.',
               textAlign: TextAlign.center,
               style: TextStyle(color: BybitPalette.muted, fontSize: 12.5),
             ),

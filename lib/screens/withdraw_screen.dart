@@ -649,7 +649,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                         child: const Text(
                           'Confirm',
                           style: TextStyle(
-                            color: Colors.black,
+                            color: Colors.white,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -708,7 +708,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   backgroundColor: BybitPalette.accent,
                   child: Icon(
                     Icons.check_rounded,
-                    color: Colors.black,
+                    color: Colors.white,
                     size: 36,
                   ),
                 ),

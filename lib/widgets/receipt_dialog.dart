@@ -100,10 +100,10 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
           XFile.fromData(
             bytes,
             mimeType: 'image/png',
-            name: 'wayaki-receipt-${widget.reference}.png',
+            name: 'fareenn-receipt-${widget.reference}.png',
           ),
         ],
-        text: 'Wayaki payment receipt — ${widget.reference}',
+        text: 'Fareenn payment receipt — ${widget.reference}',
       ),
     );
   }
@@ -117,7 +117,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
       _showMessage('Could not generate receipt image.');
       return;
     }
-    DownloadService.downloadBytes(bytes, 'wayaki-receipt-${widget.reference}.png');
+    DownloadService.downloadBytes(bytes, 'fareenn-receipt-${widget.reference}.png');
     if (!mounted) return;
     _showMessage('Receipt saved.');
   }
@@ -197,7 +197,7 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
         decoration: BoxDecoration(
           color: BybitPalette.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF242832)),
+          border: Border.all(color: const Color(0xFF2C2C2E)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
