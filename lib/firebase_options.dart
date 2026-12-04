@@ -1,11 +1,7 @@
-// Firebase config for project fareenn-f29f3. Web is real; to fill in
-// Android/iOS, run from the project root:
-//
-//   dart pub global activate flutterfire_cli
-//   flutterfire configure --project=fareenn-f29f3
-//
-// Until then, Google sign-in on mobile shows a "not set up" message instead
-// of crashing the app.
+// Firebase config for project fareenn-f29f3 — web, Android and iOS are all
+// registered. Re-run `flutterfire configure --project=fareenn-f29f3` (or
+// `firebase apps:sdkconfig <platform> <appId>`) if any of these ever need
+// to be regenerated.
 //
 // ignore_for_file: type=lint
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
@@ -47,10 +43,11 @@ class DefaultFirebaseOptions {
     storageBucket: 'fareenn-f29f3.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_FLUTTERFIRE_CONFIGURE',
-    appId: 'REPLACE_WITH_FLUTTERFIRE_CONFIGURE',
-    messagingSenderId: 'REPLACE_WITH_FLUTTERFIRE_CONFIGURE',
-    projectId: 'REPLACE_WITH_FLUTTERFIRE_CONFIGURE',
+    apiKey: 'AIzaSyAKTIr8VCxa8uhrtqThWljk2QVKrXQqqrk',
+    appId: '1:1051480531190:ios:303ba9e537ea4bc961ccd7',
+    messagingSenderId: '1051480531190',
+    projectId: 'fareenn-f29f3',
+    storageBucket: 'fareenn-f29f3.firebasestorage.app',
     iosBundleId: 'com.wayaki.app',
   );
 }
