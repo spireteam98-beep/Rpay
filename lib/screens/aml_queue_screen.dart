@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/aml_case.dart';
@@ -96,7 +96,7 @@ class AmlQueueScreen extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.16),
+                  color: color.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: color, size: 18),
@@ -134,8 +134,8 @@ class AmlQueueScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color:
                       isOpen
-                          ? color.withOpacity(0.14)
-                          : BybitPalette.green.withOpacity(0.14),
+                          ? color.withValues(alpha: 0.14)
+                          : BybitPalette.green.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(

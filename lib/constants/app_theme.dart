@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// WAYAKI design system — "Neon Glass"
@@ -55,7 +55,7 @@ class AppTheme {
     borderRadius: BorderRadius.circular(rHero),
     boxShadow: [
       BoxShadow(
-        color: primaryColor.withOpacity(0.25),
+        color: primaryColor.withValues(alpha: 0.25),
         blurRadius: 40,
         offset: const Offset(0, 12),
       ),
@@ -74,10 +74,10 @@ class AppTheme {
   static BoxDecoration glowCard = BoxDecoration(
     color: const Color(0xFF1C1C1E),
     borderRadius: BorderRadius.circular(rCard),
-    border: Border.all(color: primaryColor.withOpacity(0.55), width: 1),
+    border: Border.all(color: primaryColor.withValues(alpha: 0.55), width: 1),
     boxShadow: [
       BoxShadow(
-        color: primaryColor.withOpacity(0.10),
+        color: primaryColor.withValues(alpha: 0.10),
         blurRadius: 26,
         offset: const Offset(0, 6),
       ),
@@ -91,8 +91,8 @@ class AppTheme {
     primaryColor: primaryColor,
     scaffoldBackgroundColor: darkBackground,
     splashFactory: InkSparkle.splashFactory,
-    highlightColor: Colors.white.withOpacity(0.04),
-    splashColor: primaryColor.withOpacity(0.10),
+    highlightColor: Colors.white.withValues(alpha: 0.04),
+    splashColor: primaryColor.withValues(alpha: 0.10),
     colorScheme: const ColorScheme.dark(
       primary: primaryColor,
       onPrimary: onLime,

@@ -3,8 +3,9 @@ const config = require('../config');
 
 /**
  * Verifies a Firebase Authentication ID token (the token the Flutter app
- * gets from `FirebaseAuth.instance.currentUser.getIdToken()` after Google
- * sign-in) without needing firebase-admin or a service-account key.
+ * gets from `FirebaseAuth.instance.currentUser.getIdToken()` after a
+ * supported provider sign-in) without needing firebase-admin or a
+ * service-account key.
  *
  * Follows Firebase's documented manual-verification rules
  * (https://firebase.google.com/docs/auth/admin/verify-id-tokens#verify_id_tokens_using_a_third-party_jwt_library):
@@ -40,14 +41,14 @@ function isConfigured() {
 /** Returns the decoded token claims, or throws FirebaseAuthError. */
 async function verifyIdToken(idToken) {
   const projectId = config.firebaseProjectId;
-  if (!projectId) throw new FirebaseAuthError('Google sign-in is not configured');
+  if (!projectId) throw new FirebaseAuthError('Firebase sign-in is not configured');
   if (!idToken || typeof idToken !== 'string') {
-    throw new FirebaseAuthError('Missing Google sign-in token');
+    throw new FirebaseAuthError('Missing Firebase sign-in token');
   }
 
   const decoded = jwt.decode(idToken, { complete: true });
   if (!decoded || decoded.header?.alg !== 'RS256' || !decoded.header?.kid) {
-    throw new FirebaseAuthError('Invalid Google sign-in token');
+    throw new FirebaseAuthError('Invalid Firebase sign-in token');
   }
 
   let certs = await getCerts();
@@ -58,7 +59,7 @@ async function verifyIdToken(idToken) {
     certs = await getCerts();
     cert = certs[decoded.header.kid];
   }
-  if (!cert) throw new FirebaseAuthError('Invalid Google sign-in token');
+  if (!cert) throw new FirebaseAuthError('Invalid Firebase sign-in token');
 
   let claims;
   try {
@@ -68,14 +69,14 @@ async function verifyIdToken(idToken) {
       issuer: `https://securetoken.google.com/${projectId}`,
     });
   } catch (_) {
-    throw new FirebaseAuthError('Google sign-in expired — please try again');
+    throw new FirebaseAuthError('Firebase sign-in expired — please try again');
   }
 
   if (!claims.sub || typeof claims.sub !== 'string') {
-    throw new FirebaseAuthError('Invalid Google sign-in token');
+    throw new FirebaseAuthError('Invalid Firebase sign-in token');
   }
   if (claims.auth_time && claims.auth_time * 1000 > Date.now() + 60 * 1000) {
-    throw new FirebaseAuthError('Invalid Google sign-in token');
+    throw new FirebaseAuthError('Invalid Firebase sign-in token');
   }
   return claims;
 }

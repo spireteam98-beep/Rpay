@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../models/cryptocurrency.dart';
 import '../services/api_service.dart';
@@ -9,7 +9,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'trending_data_screen.dart';
 
 class TradingScreen extends StatefulWidget {
-  const TradingScreen({Key? key}) : super(key: key);
+  const TradingScreen({super.key});
 
   @override
   State<TradingScreen> createState() => _TradingScreenState();
@@ -318,7 +318,7 @@ class _TradingScreenState extends State<TradingScreen> {
                       color: (_selectedCrypto.isPriceUp
                               ? BybitPalette.green
                               : BybitPalette.red)
-                          .withOpacity(0.15),
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -507,8 +507,9 @@ class _TradingScreenState extends State<TradingScreen> {
                 showTitles: true,
                 interval: 1,
                 getTitlesWidget: (value, meta) {
-                  if (value == meta.max || value == meta.min)
+                  if (value == meta.max || value == meta.min) {
                     return Container();
+                  }
                   return Text(
                     '\$${value.toInt()}K',
                     style: const TextStyle(
@@ -553,8 +554,8 @@ class _TradingScreenState extends State<TradingScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    BybitPalette.accent.withOpacity(0.28),
-                    BybitPalette.accent.withOpacity(0.0),
+                    BybitPalette.accent.withValues(alpha: 0.28),
+                    BybitPalette.accent.withValues(alpha: 0.0),
                   ],
                 ),
               ),
@@ -562,7 +563,7 @@ class _TradingScreenState extends State<TradingScreen> {
           ],
           lineTouchData: LineTouchData(
             touchTooltipData: LineTouchTooltipData(
-              tooltipBgColor: BybitPalette.surface2.withOpacity(0.9),
+              tooltipBgColor: BybitPalette.surface2.withValues(alpha: 0.9),
               getTooltipItems:
                   (spots) =>
                       spots.map((spot) {

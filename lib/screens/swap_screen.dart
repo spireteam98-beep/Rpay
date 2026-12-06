@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/cryptocurrency.dart';
 import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
@@ -11,7 +11,7 @@ import '../widgets/touch_scale.dart';
 /// live price). Fiat-to-fiat (KES↔USD) conversion isn't part of this —
 /// there's no FX/rate-engine endpoint for that yet.
 class SwapScreen extends StatefulWidget {
-  const SwapScreen({Key? key}) : super(key: key);
+  const SwapScreen({super.key});
 
   @override
   State<SwapScreen> createState() => _SwapScreenState();

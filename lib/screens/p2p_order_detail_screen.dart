@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -234,7 +234,7 @@ class _P2pOrderDetailScreenState extends State<P2pOrderDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: BybitPalette.red.withOpacity(0.12),
+                color: BybitPalette.red.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
@@ -285,7 +285,7 @@ class _P2pOrderDetailScreenState extends State<P2pOrderDetailScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: BybitPalette.accent.withOpacity(0.12),
+              color: BybitPalette.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Text(
@@ -303,7 +303,7 @@ class _P2pOrderDetailScreenState extends State<P2pOrderDetailScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: BybitPalette.green.withOpacity(0.12),
+              color: BybitPalette.green.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
@@ -352,7 +352,7 @@ class _StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: _color.withOpacity(0.14),
+        color: _color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Text(

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../widgets/bybit_wallet_ui.dart';
 import '../../widgets/touch_scale.dart';
@@ -79,7 +79,7 @@ class _GooglePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Page frame shared by the onboarding steps after Google sign-in:
+/// Page frame shared by the onboarding steps after provider sign-in:
 /// back button + step counter, big title, subtitle, content, and a pinned
 /// primary button at the bottom.
 class AuthStepScaffold extends StatelessWidget {
@@ -309,9 +309,9 @@ class AuthErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: BybitPalette.accent.withOpacity(0.12),
+        color: BybitPalette.accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: BybitPalette.accent.withOpacity(0.35)),
+        border: Border.all(color: BybitPalette.accent.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

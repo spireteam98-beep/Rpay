@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../constants/app_theme.dart';
 import '../models/cryptocurrency.dart';
@@ -9,11 +9,11 @@ class CryptoPriceChart extends StatelessWidget {
   final bool showLabels;
 
   const CryptoPriceChart({
-    Key? key,
+    super.key,
     required this.crypto,
     this.height = 100,
     this.showLabels = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +46,9 @@ class CryptoPriceChart extends StatelessWidget {
                 showTitles: showLabels,
                 getTitlesWidget: (value, meta) {
                   if (meta.max == meta.min) return const Text('');
-                  if (value == meta.min || value == meta.max)
+                  if (value == meta.min || value == meta.max) {
                     return const Text('');
+                  }
 
                   return Text(
                     value.toStringAsFixed(0),
@@ -74,18 +75,18 @@ class CryptoPriceChart extends StatelessWidget {
                 show: true,
                 color:
                     crypto.isPriceUp
-                        ? AppTheme.priceUp.withOpacity(0.1)
-                        : AppTheme.priceDown.withOpacity(0.1),
+                        ? AppTheme.priceUp.withValues(alpha: 0.1)
+                        : AppTheme.priceDown.withValues(alpha: 0.1),
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
                     crypto.isPriceUp
-                        ? AppTheme.priceUp.withOpacity(0.3)
-                        : AppTheme.priceDown.withOpacity(0.3),
+                        ? AppTheme.priceUp.withValues(alpha: 0.3)
+                        : AppTheme.priceDown.withValues(alpha: 0.3),
                     crypto.isPriceUp
-                        ? AppTheme.priceUp.withOpacity(0.0)
-                        : AppTheme.priceDown.withOpacity(0.0),
+                        ? AppTheme.priceUp.withValues(alpha: 0.0)
+                        : AppTheme.priceDown.withValues(alpha: 0.0),
                   ],
                 ),
               ),
@@ -94,7 +95,7 @@ class CryptoPriceChart extends StatelessWidget {
           lineTouchData: LineTouchData(
             enabled: showLabels,
             touchTooltipData: LineTouchTooltipData(
-              tooltipBgColor: AppTheme.cardDarkBackground.withOpacity(0.8),
+              tooltipBgColor: AppTheme.cardDarkBackground.withValues(alpha: 0.8),
               tooltipRoundedRadius: 8,
               getTooltipItems: (touchedSpots) {
                 return touchedSpots.map((touchedSpot) {

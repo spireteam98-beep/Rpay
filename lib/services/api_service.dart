@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
@@ -11,9 +11,7 @@ import 'auth_service.dart';
 class ApiService {
   /// Backend URL, overridable at build time with `--dart-define=API_BASE_URL=`.
   /// Defaults to the Railway backend (fareenn-api, production).
-  static const String _baseUrlOverride = String.fromEnvironment(
-    'API_BASE_URL',
-  );
+  static const String _baseUrlOverride = String.fromEnvironment('API_BASE_URL');
 
   /// Debug builds (`flutter run`) talk to the local backend
   /// (`npm start` in backend/, port 8080) so new endpoints work before
@@ -80,14 +78,17 @@ class ApiService {
   /// user reaches a screen that actually needs it — shortens or avoids the
   /// cold-start wait on the first real request entirely.
   static void warmUp() {
-    unawaited(
-      http
+    unawaited(_warmUp());
+  }
+
+  static Future<void> _warmUp() async {
+    try {
+      await http
           .get(Uri.parse('$baseUrl/health'))
-          .timeout(
-            const Duration(seconds: 60),
-            onTimeout: () => http.Response('', 0),
-          ),
-    );
+          .timeout(const Duration(seconds: 60));
+    } on Exception catch (error) {
+      debugPrint('[ApiService] Backend warm-up failed: $error');
+    }
   }
 
   /// Registers on the backend; returns the on-chain deposit address.
@@ -158,11 +159,10 @@ class ApiService {
     }
   }
 
-  /// Exchanges a Firebase ID token (after Google confirmed the account) for
-  /// a backend session. Works for both new and returning users; the result
-  /// says which onboarding steps are still missing. Throws [ApiException]
-  /// with a user-facing message on any failure.
-  static Future<GoogleSignInResult> firebaseLogin({
+  /// Exchanges a Firebase ID token (after Apple or Google confirmed the
+  /// account) for a backend session. Works for both new and returning users;
+  /// the result says which onboarding steps are still missing.
+  static Future<FirebaseSignInResult> firebaseLogin({
     required String idToken,
   }) async {
     http.Response res;
@@ -184,18 +184,18 @@ class ApiService {
     if ((res.statusCode == 200 || res.statusCode == 201) &&
         body['token'] is String) {
       await _prefs.setString(_tokenKey, body['token'] as String);
-      return GoogleSignInResult.fromJson(body);
+      return FirebaseSignInResult.fromJson(body);
     }
     if (res.statusCode == 404) {
       throw ApiException(
-        'The server at $baseUrl does not support Google sign-in yet '
+        'The server at $baseUrl does not support Firebase sign-in yet '
         '(POST /auth/firebase not found). Start the local backend or '
         'deploy the latest backend.',
       );
     }
     throw ApiException(
       body['error'] as String? ??
-          'Google sign-in failed (server returned ${res.statusCode}).',
+          'Sign-in failed (server returned ${res.statusCode}).',
     );
   }
 
@@ -208,7 +208,7 @@ class ApiService {
     return <String, dynamic>{};
   }
 
-  /// Profile step after Google sign-in: first/last name and an E.164 phone.
+  /// Profile step after provider sign-in: first/last name and an E.164 phone.
   static Future<void> completeProfile({
     required String firstName,
     required String lastName,
@@ -259,6 +259,32 @@ class ApiService {
     throw ApiException(
       body['error'] as String? ??
           'Could not save your profile (server returned ${res.statusCode}).',
+    );
+  }
+
+  /// Skips the identity (KYC) step during testing. The backend only allows
+  /// it while its AUTO_APPROVE_KYC testing mode is on, and approves the
+  /// account straight away so the user can use the whole app.
+  static Future<void> skipProfile() async {
+    http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/profile/skip'),
+            headers: _headers(authed: true),
+            body: jsonEncode(const {}),
+          )
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {
+      throw ApiException(
+        "Can't reach Fareenn right now. Check your connection and try again.",
+      );
+    }
+    if (res.statusCode == 200) return;
+    final body = _decodeObject(res.body);
+    throw ApiException(
+      body['error'] as String? ??
+          'Could not skip this step (server returned ${res.statusCode}).',
     );
   }
 
@@ -675,7 +701,10 @@ class ApiService {
     if (!hasSession) return;
     try {
       await http
-          .post(Uri.parse('$baseUrl/auth/logout'), headers: _headers(authed: true))
+          .post(
+            Uri.parse('$baseUrl/auth/logout'),
+            headers: _headers(authed: true),
+          )
           .timeout(_timeout);
     } catch (_) {
       /* offline — local sign-out still proceeds */
@@ -856,16 +885,29 @@ class ApiService {
 
   // ── Fareenn tap cards (NFC) ───────────────────────────────────────
 
-  static Future<Map<String, dynamic>> _nfcPost(String path, Map<String, dynamic> body, {int ok = 200}) async {
+  static Future<Map<String, dynamic>> _nfcPost(
+    String path,
+    Map<String, dynamic> body, {
+    int ok = 200,
+  }) async {
     http.Response res;
     try {
       res = await http
-          .post(Uri.parse('$baseUrl/cards/nfc/$path'), headers: _headers(authed: true), body: jsonEncode(body))
+          .post(
+            Uri.parse('$baseUrl/cards/nfc/$path'),
+            headers: _headers(authed: true),
+            body: jsonEncode(body),
+          )
           .timeout(_timeout);
     } catch (_) {
-      throw ApiException("Can't reach the Fareenn server. Check your connection and try again.");
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
     }
-    final decoded = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    final decoded =
+        res.body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == ok || res.statusCode == 200) return decoded;
     throw ApiException(
       decoded['error'] as String? ?? 'Request failed',
@@ -875,34 +917,62 @@ class ApiService {
   }
 
   /// A fresh token + card URL to write onto a blank card.
-  static Future<Map<String, dynamic>> nfcPrepare() => _nfcPost('prepare', const {});
+  static Future<Map<String, dynamic>> nfcPrepare() =>
+      _nfcPost('prepare', const {});
 
-  static Future<Map<String, dynamic>> nfcLink({required String uid, required String token, required String pin}) async =>
-      (await _nfcPost('link', {'uid': uid, 'token': token, 'pin': pin}, ok: 201))['card'] as Map<String, dynamic>;
+  static Future<Map<String, dynamic>> nfcLink({
+    required String uid,
+    required String token,
+    required String pin,
+  }) async =>
+      (await _nfcPost('link', {
+            'uid': uid,
+            'token': token,
+            'pin': pin,
+          }, ok: 201))['card']
+          as Map<String, dynamic>;
 
   static Future<List<Map<String, dynamic>>> nfcMyCards() async {
     http.Response res;
     try {
-      res = await http.get(Uri.parse('$baseUrl/cards/nfc/mine'), headers: _headers(authed: true)).timeout(_timeout);
+      res = await http
+          .get(
+            Uri.parse('$baseUrl/cards/nfc/mine'),
+            headers: _headers(authed: true),
+          )
+          .timeout(_timeout);
     } catch (_) {
-      throw ApiException("Can't reach the Fareenn server. Check your connection and try again.");
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
     }
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode != 200) throw ApiException(decoded['error'] as String? ?? 'Could not load cards');
+    if (res.statusCode != 200)
+      throw ApiException(decoded['error'] as String? ?? 'Could not load cards');
     return (decoded['cards'] as List).cast<Map<String, dynamic>>();
   }
 
-  static Future<void> nfcFreeze(String cardId, bool frozen) => _nfcPost('$cardId/freeze', {'frozen': frozen});
+  static Future<void> nfcFreeze(String cardId, bool frozen) =>
+      _nfcPost('$cardId/freeze', {'frozen': frozen});
 
-  static Future<void> nfcBlock(String cardId) => _nfcPost('$cardId/block', const {});
+  static Future<void> nfcBlock(String cardId) =>
+      _nfcPost('$cardId/block', const {});
 
   /// Full card number, expiry and CVC, after the cardholder's PIN.
-  static Future<Map<String, dynamic>> nfcReveal(String cardId, String pin) => _nfcPost('$cardId/reveal', {'pin': pin});
+  static Future<Map<String, dynamic>> nfcReveal(String cardId, String pin) =>
+      _nfcPost('$cardId/reveal', {'pin': pin});
 
   /// Merchant side: who owns the tapped card (first name + initial).
   /// `token` is null for a card recognised by its serial number only.
-  static Future<Map<String, dynamic>> nfcLookup({required String merchantId, required String uid, String? token}) =>
-      _nfcPost('lookup', {'merchantId': merchantId, 'uid': uid, if (token != null) 'token': token});
+  static Future<Map<String, dynamic>> nfcLookup({
+    required String merchantId,
+    required String uid,
+    String? token,
+  }) => _nfcPost('lookup', {
+    'merchantId': merchantId,
+    'uid': uid,
+    if (token != null) 'token': token,
+  });
 
   /// Merchant side: charges the tapped card. A serial-only card (no Fareenn
   /// link on it) first fails with code PIN_REQUIRED; retry with the PIN.
@@ -915,25 +985,29 @@ class ApiService {
     String? pin,
   }) async =>
       (await _nfcPost('charge', {
-        'merchantId': merchantId,
-        'uid': uid,
-        if (token != null) 'token': token,
-        'amount': amount,
-        'currency': currency,
-        if (pin != null) 'pin': pin,
-      }, ok: 201))['receipt'] as Map<String, dynamic>;
+            'merchantId': merchantId,
+            'uid': uid,
+            if (token != null) 'token': token,
+            'amount': amount,
+            'currency': currency,
+            if (pin != null) 'pin': pin,
+          }, ok: 201))['receipt']
+          as Map<String, dynamic>;
 
   /// Full e-receipt for one card payment (cardholder or merchant only).
   static Future<Map<String, dynamic>> nfcReceipt(String id) async =>
-      (await _authedGetJson('cards/nfc/receipts/$id'))['receipt'] as Map<String, dynamic>;
+      (await _authedGetJson('cards/nfc/receipts/$id'))['receipt']
+          as Map<String, dynamic>;
 
   // ── In-app notification inbox ─────────────────────────────────────
 
   /// { unread: {notifications, messages}, notifications: [...] }
-  static Future<Map<String, dynamic>> notifications() => _authedGetJson('social/notifications');
+  static Future<Map<String, dynamic>> notifications() =>
+      _authedGetJson('social/notifications');
 
   /// Badge counts: { notifications, messages }.
-  static Future<Map<String, dynamic>> unreadCounts() => _authedGetJson('social/unread');
+  static Future<Map<String, dynamic>> unreadCounts() =>
+      _authedGetJson('social/unread');
 
   /// Marks the given notification ids — or all, when [ids] is null — as read.
   static Future<void> markNotificationsRead([List<String>? ids]) async {
@@ -952,39 +1026,81 @@ class ApiService {
 
   // ── Business & Agent accounts (separate from the personal wallet) ─
 
-  static Future<Map<String, dynamic>> _authedPostJson(String path, Map<String, dynamic> body) async {
+  static Future<Map<String, dynamic>> _authedPostJson(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
     http.Response res;
     try {
       res = await http
-          .post(Uri.parse('$baseUrl/$path'), headers: _headers(authed: true), body: jsonEncode(body))
+          .post(
+            Uri.parse('$baseUrl/$path'),
+            headers: _headers(authed: true),
+            body: jsonEncode(body),
+          )
           .timeout(_timeout);
     } catch (_) {
-      throw ApiException("Can't reach the Fareenn server. Check your connection and try again.");
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
     }
-    final decoded = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    final decoded =
+        res.body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == 200 || res.statusCode == 201) return decoded;
-    throw ApiException(decoded['error'] as String? ?? 'Request failed', code: decoded['code'] as String?, data: decoded);
+    throw ApiException(
+      decoded['error'] as String? ?? 'Request failed',
+      code: decoded['code'] as String?,
+      data: decoded,
+    );
   }
 
   /// Business account → owner's wallet.
-  static Future<Map<String, dynamic>> merchantToWallet(String merchantId, {required double amount, required String currency}) =>
-      _authedPostJson('merchants/$merchantId/to-wallet', {'amount': amount, 'currency': currency});
+  static Future<Map<String, dynamic>> merchantToWallet(
+    String merchantId, {
+    required double amount,
+    required String currency,
+  }) => _authedPostJson('merchants/$merchantId/to-wallet', {
+    'amount': amount,
+    'currency': currency,
+  });
 
   /// { agentId, businessName, float: {USD, KES}, commissionUsd, moves }
-  static Future<Map<String, dynamic>> agentAccount() => _authedGetJson('agents/account');
+  static Future<Map<String, dynamic>> agentAccount() =>
+      _authedGetJson('agents/account');
 
   /// Wallet → Agent float.
-  static Future<Map<String, dynamic>> agentTopUp({required double amount, required String currency}) =>
-      _authedPostJson('agents/account/top-up', {'amount': amount, 'currency': currency});
+  static Future<Map<String, dynamic>> agentTopUp({
+    required double amount,
+    required String currency,
+  }) => _authedPostJson('agents/account/top-up', {
+    'amount': amount,
+    'currency': currency,
+  });
 
   /// Agent float (or commission, USD) → wallet.
-  static Future<Map<String, dynamic>> agentToWallet({required double amount, required String currency, bool fromCommission = false}) =>
-      _authedPostJson('agents/account/to-wallet',
-          {'amount': amount, 'currency': currency, if (fromCommission) 'from': 'commission'});
+  static Future<Map<String, dynamic>> agentToWallet({
+    required double amount,
+    required String currency,
+    bool fromCommission = false,
+  }) => _authedPostJson('agents/account/to-wallet', {
+    'amount': amount,
+    'currency': currency,
+    if (fromCommission) 'from': 'commission',
+  });
 
   /// Super-admin: Fareenn funds an agent's float.
-  static Future<Map<String, dynamic>> adminFundAgentFloat(String agentId, {required double amount, required String currency, String? note}) =>
-      _authedPostJson('admin/agents/$agentId/fund-float', {'amount': amount, 'currency': currency, if (note != null) 'note': note});
+  static Future<Map<String, dynamic>> adminFundAgentFloat(
+    String agentId, {
+    required double amount,
+    required String currency,
+    String? note,
+  }) => _authedPostJson('admin/agents/$agentId/fund-float', {
+    'amount': amount,
+    'currency': currency,
+    if (note != null) 'note': note,
+  });
 
   // ── Direct messages ───────────────────────────────────────────────
 
@@ -992,12 +1108,22 @@ class ApiService {
   static Future<List<Map<String, dynamic>>> conversations() async {
     http.Response res;
     try {
-      res = await http.get(Uri.parse('$baseUrl/social/conversations'), headers: _headers(authed: true)).timeout(_timeout);
+      res = await http
+          .get(
+            Uri.parse('$baseUrl/social/conversations'),
+            headers: _headers(authed: true),
+          )
+          .timeout(_timeout);
     } catch (_) {
-      throw ApiException("Can't reach the Fareenn server. Check your connection and try again.");
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
     }
     final decoded = jsonDecode(res.body);
-    if (res.statusCode != 200) throw ApiException((decoded as Map)['error'] as String? ?? 'Could not load messages');
+    if (res.statusCode != 200)
+      throw ApiException(
+        (decoded as Map)['error'] as String? ?? 'Could not load messages',
+      );
     return (decoded as List).cast<Map<String, dynamic>>();
   }
 
@@ -1006,18 +1132,27 @@ class ApiService {
       _authedGetJson('social/messages/${Uri.encodeComponent(who)}');
 
   /// Sends a message to a user id, email, phone, @username or Fareenn ID.
-  static Future<Map<String, dynamic>> sendMessage(String to, String body) async {
+  static Future<Map<String, dynamic>> sendMessage(
+    String to,
+    String body,
+  ) async {
     http.Response res;
     try {
       res = await http
-          .post(Uri.parse('$baseUrl/social/messages'),
-              headers: _headers(authed: true), body: jsonEncode({'to': to, 'body': body}))
+          .post(
+            Uri.parse('$baseUrl/social/messages'),
+            headers: _headers(authed: true),
+            body: jsonEncode({'to': to, 'body': body}),
+          )
           .timeout(_timeout);
     } catch (_) {
-      throw ApiException("Can't reach the Fareenn server. Check your connection and try again.");
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
     }
     final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-    if (res.statusCode != 201) throw ApiException(decoded['error'] as String? ?? 'Message not sent');
+    if (res.statusCode != 201)
+      throw ApiException(decoded['error'] as String? ?? 'Message not sent');
     return decoded['message'] as Map<String, dynamic>;
   }
 
@@ -1028,13 +1163,24 @@ class ApiService {
   static Future<Map<String, dynamic>> _authedGetJson(String path) async {
     http.Response res;
     try {
-      res = await http.get(Uri.parse('$baseUrl/$path'), headers: _headers(authed: true)).timeout(_timeout);
+      res = await http
+          .get(Uri.parse('$baseUrl/$path'), headers: _headers(authed: true))
+          .timeout(_timeout);
     } catch (_) {
-      throw ApiException("Can't reach the Fareenn server. Check your connection and try again.");
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
     }
-    final decoded = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    final decoded =
+        res.body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == 200) return decoded;
-    throw ApiException(decoded['error'] as String? ?? 'Request failed', code: decoded['code'] as String?, data: decoded);
+    throw ApiException(
+      decoded['error'] as String? ?? 'Request failed',
+      code: decoded['code'] as String?,
+      data: decoded,
+    );
   }
 
   // ── Agent ────────────────────────────────────────────────────────
@@ -1618,7 +1764,9 @@ class ApiService {
         queryParameters:
             amountUsd != null ? {'amountUsd': amountUsd.toString()} : null,
       );
-      final res = await http.get(uri, headers: _headers(authed: true)).timeout(_timeout);
+      final res = await http
+          .get(uri, headers: _headers(authed: true))
+          .timeout(_timeout);
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as Map<String, dynamic>;
     } catch (_) {
@@ -1632,7 +1780,10 @@ class ApiService {
     if (!hasSession) return null;
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/agents/fx-offer'), headers: _headers(authed: true))
+          .get(
+            Uri.parse('$baseUrl/agents/fx-offer'),
+            headers: _headers(authed: true),
+          )
           .timeout(_timeout);
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body);
@@ -1695,7 +1846,9 @@ class ApiService {
         .timeout(_timeout);
     if (res.statusCode == 200) return;
     final body = jsonDecode(res.body) as Map<String, dynamic>;
-    throw ApiException(body['error'] as String? ?? 'Could not accept this payout');
+    throw ApiException(
+      body['error'] as String? ?? 'Could not accept this payout',
+    );
   }
 
   static Future<void> declineMobileMoneyPayout(String movementId) async {
@@ -1707,7 +1860,9 @@ class ApiService {
         .timeout(_timeout);
     if (res.statusCode == 200) return;
     final body = jsonDecode(res.body) as Map<String, dynamic>;
-    throw ApiException(body['error'] as String? ?? 'Could not decline this payout');
+    throw ApiException(
+      body['error'] as String? ?? 'Could not decline this payout',
+    );
   }
 
   static Future<void> completeMobileMoneyPayout(
@@ -1723,20 +1878,26 @@ class ApiService {
         .timeout(_timeout);
     if (res.statusCode == 200) return;
     final body = jsonDecode(res.body) as Map<String, dynamic>;
-    throw ApiException(body['error'] as String? ?? 'Could not complete this payout');
+    throw ApiException(
+      body['error'] as String? ?? 'Could not complete this payout',
+    );
   }
 
   // ── USD top-up marketplace (agent provides USD, customer pays KES) ──
 
   /// Customer-facing: live agent USD-sell offers, cheapest first.
-  static Future<Map<String, dynamic>?> usdTopupOffers({double? amountUsd}) async {
+  static Future<Map<String, dynamic>?> usdTopupOffers({
+    double? amountUsd,
+  }) async {
     if (!hasSession) return null;
     try {
       final uri = Uri.parse('$baseUrl/usd-topup/offers').replace(
         queryParameters:
             amountUsd != null ? {'amountUsd': amountUsd.toString()} : null,
       );
-      final res = await http.get(uri, headers: _headers(authed: true)).timeout(_timeout);
+      final res = await http
+          .get(uri, headers: _headers(authed: true))
+          .timeout(_timeout);
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as Map<String, dynamic>;
     } catch (_) {
@@ -1753,7 +1914,10 @@ class ApiService {
         .post(
           Uri.parse('$baseUrl/usd-topup/orders'),
           headers: _headers(authed: true),
-          body: jsonEncode({'agentFxOfferId': agentFxOfferId, 'amountUsd': amountUsd}),
+          body: jsonEncode({
+            'agentFxOfferId': agentFxOfferId,
+            'amountUsd': amountUsd,
+          }),
         )
         .timeout(_timeout);
     final body = jsonDecode(res.body) as Map<String, dynamic>;
@@ -1765,7 +1929,10 @@ class ApiService {
     if (!hasSession) return null;
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/usd-topup/orders/mine'), headers: _headers(authed: true))
+          .get(
+            Uri.parse('$baseUrl/usd-topup/orders/mine'),
+            headers: _headers(authed: true),
+          )
           .timeout(_timeout);
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as List<dynamic>;
@@ -1778,7 +1945,10 @@ class ApiService {
     if (!hasSession) return null;
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/usd-topup/orders/$orderId'), headers: _headers(authed: true))
+          .get(
+            Uri.parse('$baseUrl/usd-topup/orders/$orderId'),
+            headers: _headers(authed: true),
+          )
           .timeout(_timeout);
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as Map<String, dynamic>;
@@ -1799,7 +1969,8 @@ class ApiService {
           headers: _headers(authed: true),
           body: jsonEncode({
             'proofImage': proofImageDataUrl,
-            if (reference != null && reference.isNotEmpty) 'reference': reference,
+            if (reference != null && reference.isNotEmpty)
+              'reference': reference,
           }),
         )
         .timeout(const Duration(seconds: 40));
@@ -1808,7 +1979,9 @@ class ApiService {
     throw ApiException(body['error'] as String? ?? 'Could not upload proof');
   }
 
-  static Future<Map<String, dynamic>> cancelUsdTopupOrder(String orderId) async {
+  static Future<Map<String, dynamic>> cancelUsdTopupOrder(
+    String orderId,
+  ) async {
     final res = await http
         .post(
           Uri.parse('$baseUrl/usd-topup/orders/$orderId/cancel'),
@@ -1828,7 +2001,9 @@ class ApiService {
         queryParameters:
             (status != null && status.isNotEmpty) ? {'status': status} : null,
       );
-      final res = await http.get(uri, headers: _headers(authed: true)).timeout(_timeout);
+      final res = await http
+          .get(uri, headers: _headers(authed: true))
+          .timeout(_timeout);
       if (res.statusCode != 200) return null;
       return jsonDecode(res.body) as List<dynamic>;
     } catch (_) {
@@ -1836,7 +2011,9 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> confirmUsdTopupOrder(String orderId) async {
+  static Future<Map<String, dynamic>> confirmUsdTopupOrder(
+    String orderId,
+  ) async {
     final res = await http
         .post(
           Uri.parse('$baseUrl/usd-topup/orders/$orderId/confirm'),
@@ -1845,7 +2022,9 @@ class ApiService {
         .timeout(_timeout);
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == 200) return body;
-    throw ApiException(body['error'] as String? ?? 'Could not release this order');
+    throw ApiException(
+      body['error'] as String? ?? 'Could not release this order',
+    );
   }
 
   static Future<Map<String, dynamic>> rejectUsdTopupOrder(
@@ -2053,8 +2232,15 @@ class ApiService {
   /// [cardUid] is given (a card the reviewer just scanned), that card is
   /// linked to the customer in the same step; a card problem fails the
   /// whole approval so nothing is half-done.
-  static Future<Map<String, dynamic>> kycApprove(String userId, {bool admin = false, String? cardUid}) =>
-      _kycCall('POST', '${_kycBase(admin)}/$userId/approve', body: {if (cardUid != null) 'cardUid': cardUid});
+  static Future<Map<String, dynamic>> kycApprove(
+    String userId, {
+    bool admin = false,
+    String? cardUid,
+  }) => _kycCall(
+    'POST',
+    '${_kycBase(admin)}/$userId/approve',
+    body: {if (cardUid != null) 'cardUid': cardUid},
+  );
 
   /// "Request changes": [issues] are the problems the reviewer ticked,
   /// [reason] an optional note. The customer gets them as a chat message.
@@ -2129,7 +2315,9 @@ class ApiService {
 
   /// Starts an email change — sends a code to [newEmail]. The account's
   /// email doesn't switch until [confirmEmailChange] verifies it.
-  static Future<Map<String, dynamic>> requestEmailChange(String newEmail) async {
+  static Future<Map<String, dynamic>> requestEmailChange(
+    String newEmail,
+  ) async {
     final res = await http
         .post(
           Uri.parse('$baseUrl/auth/email/change'),
@@ -2139,7 +2327,9 @@ class ApiService {
         .timeout(_timeout);
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == 200) return body;
-    throw ApiException(body['error'] as String? ?? 'Could not start email change');
+    throw ApiException(
+      body['error'] as String? ?? 'Could not start email change',
+    );
   }
 
   /// Confirms the code sent by [requestEmailChange]; returns the new email
@@ -2198,12 +2388,18 @@ class ApiService {
 
   /// Sets which identifier (phone, email, or a chosen username) this user
   /// hands out to receive money from other Wayaki users.
-  static Future<void> setWalletId({required String type, String? username}) async {
+  static Future<void> setWalletId({
+    required String type,
+    String? username,
+  }) async {
     final res = await http
         .post(
           Uri.parse('$baseUrl/auth/wallet-id'),
           headers: _headers(authed: true),
-          body: jsonEncode({'type': type, if (username != null) 'username': username}),
+          body: jsonEncode({
+            'type': type,
+            if (username != null) 'username': username,
+          }),
         )
         .timeout(_timeout);
     if (res.statusCode == 200) return;
@@ -2253,7 +2449,7 @@ class ApiException implements Exception {
 }
 
 /// Backend answer to POST /auth/firebase.
-class GoogleSignInResult {
+class FirebaseSignInResult {
   final bool isNewUser;
   final bool profileComplete;
   final bool hasPin;
@@ -2263,7 +2459,7 @@ class GoogleSignInResult {
   final String email;
   final String phone;
 
-  const GoogleSignInResult({
+  const FirebaseSignInResult({
     required this.isNewUser,
     required this.profileComplete,
     required this.hasPin,
@@ -2274,12 +2470,12 @@ class GoogleSignInResult {
     required this.phone,
   });
 
-  factory GoogleSignInResult.fromJson(Map<String, dynamic> json) {
+  factory FirebaseSignInResult.fromJson(Map<String, dynamic> json) {
     final profile = Map<String, dynamic>.from(
       (json['profile'] as Map?) ?? const {},
     );
     String str(String key) => (profile[key] as String?)?.trim() ?? '';
-    return GoogleSignInResult(
+    return FirebaseSignInResult(
       isNewUser: json['isNewUser'] == true,
       profileComplete: json['profileComplete'] == true,
       hasPin: json['hasPin'] == true,

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/auth/welcome_screen.dart';
@@ -136,7 +136,7 @@ final appRouter = GoRouter(
       pageBuilder: (context, state) => buildKashTransition(
         context: context,
         state: state,
-        // Google sign-in covers both login and signup.
+        // The configured identity provider covers both login and signup.
         child: const WelcomeScreen(),
       ),
     ),

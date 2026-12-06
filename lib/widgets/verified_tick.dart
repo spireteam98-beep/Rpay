@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Blue "verified" badge shown on the avatar of KYC-approved users.
 class VerifiedTick extends StatelessWidget {

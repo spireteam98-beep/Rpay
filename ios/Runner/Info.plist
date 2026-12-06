@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -20,18 +22,6 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<key>CFBundleVersion</key>
-	<string>$(FLUTTER_BUILD_NUMBER)</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true/>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Fareenn uses Face ID to unlock the app and approve payments.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Fareenn needs camera access to scan your ID and take a selfie during identity verification.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Fareenn needs photo library access only when you choose an image to provide transaction proof.</string>
-	<key>NFCReaderUsageDescription</key>
-	<string>Fareenn uses NFC to read Fareenn tap cards.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -40,9 +30,49 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.1051480531190-akh4pv9u5nk37pr4rm4v1gvefjs0hfvj</string>
+				<string>app-1-1051480531190-ios-ec9ce3ff1b0fde4561ccd7</string>
 			</array>
 		</dict>
 	</array>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D2760000850101</string>
+	</array>
+	<key>NFCReaderUsageDescription</key>
+	<string>Fareenn uses NFC to read Fareenn tap cards.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Fareenn needs camera access to scan your ID and take a selfie during identity verification.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Fareenn uses Face ID to unlock the app and approve payments.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Fareenn needs photo library access only when you choose an image to provide transaction proof.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>FlutterSceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -60,9 +90,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-	<key>UIApplicationSupportsIndirectInputEvents</key>
-	<true/>
 </dict>
 </plist>

@@ -64,3 +64,7 @@ backend/railway.env
 # with `flutter build apk --release` if this copy is ever missing.
 landing/downloads/fareenn.apk
 build/web/fareenn.apk
+
+# Xcode build output and editor backups
+/ios/build/
+*.save

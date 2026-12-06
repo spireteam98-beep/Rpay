@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
@@ -204,7 +204,7 @@ class _AgentUsdTopupQueueScreenState extends State<AgentUsdTopupQueueScreen> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: BybitPalette.accent.withOpacity(0.14),
+                  color: BybitPalette.accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
@@ -405,7 +405,7 @@ class _AgentUsdTopupOrderReviewScreenState
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: BybitPalette.red.withOpacity(0.14),
+                color: BybitPalette.red.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(100),
               ),
               child: Text(

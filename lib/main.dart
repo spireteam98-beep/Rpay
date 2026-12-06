@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:provider/provider.dart';
@@ -36,10 +36,10 @@ void main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  
+
   // Both just open the same local SharedPreferences store — run together.
   await Future.wait([AuthService.init(), PwaService.init()]);
-  // Firebase (Google sign-in) loads its JS SDK over the network; start it in
+  // Firebase Auth loads its SDK over the network; start it in
   // the background so it never delays the first frame.
   GoogleAuthService.warmUp();
 
@@ -117,16 +117,7 @@ class CryptoExchangeApp extends StatelessWidget {
                   // browsers it stays a centred phone-width column instead of
                   // stretching edge to edge. The entry screen keeps the full
                   // width, since it has its own wide layout.
-                  ListenableBuilder(
-                    listenable: appRouter.routerDelegate,
-                    builder: (context, _) {
-                      final path =
-                          appRouter.routerDelegate.currentConfiguration.uri.path;
-                      final fullWidth =
-                          path == '/' || path == '/login' || path == '/signup';
-                      return _PhoneFrame(enabled: !fullWidth, child: app);
-                    },
-                  ),
+                  _RouterAwarePhoneFrame(child: app),
                   const PwaInstallBanner(),
                   const _ForceUpdateGate(),
                 ],
@@ -168,7 +159,7 @@ class _ForceUpdateGateState extends State<_ForceUpdateGate> {
     return PopScope(
       canPop: false,
       child: ColoredBox(
-        color: Colors.black.withOpacity(0.94),
+        color: Colors.black.withValues(alpha: 0.94),
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -234,6 +225,52 @@ class _ForceUpdateGateState extends State<_ForceUpdateGate> {
 /// Keeps the app at a comfortable phone width on large screens. Always
 /// builds the same widget tree (only the width changes) so switching
 /// between full-width and framed screens never resets app state.
+class _RouterAwarePhoneFrame extends StatefulWidget {
+  final Widget child;
+  const _RouterAwarePhoneFrame({required this.child});
+
+  @override
+  State<_RouterAwarePhoneFrame> createState() => _RouterAwarePhoneFrameState();
+}
+
+class _RouterAwarePhoneFrameState extends State<_RouterAwarePhoneFrame> {
+  late bool _enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _enabled = _isFramed(
+      appRouter.routerDelegate.currentConfiguration.uri.path,
+    );
+    appRouter.routerDelegate.addListener(_handleRouteChange);
+  }
+
+  @override
+  void dispose() {
+    appRouter.routerDelegate.removeListener(_handleRouteChange);
+    super.dispose();
+  }
+
+  bool _isFramed(String path) =>
+      path != '/' && path != '/login' && path != '/signup';
+
+  void _handleRouteChange() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final enabled = _isFramed(
+        appRouter.routerDelegate.currentConfiguration.uri.path,
+      );
+      if (_enabled != enabled) setState(() => _enabled = enabled);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _PhoneFrame(enabled: _enabled, child: widget.child);
+  }
+}
+
 class _PhoneFrame extends StatelessWidget {
   final bool enabled;
   final Widget child;

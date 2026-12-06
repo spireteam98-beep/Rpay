@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../state/kash_app_state.dart';
@@ -368,7 +368,7 @@ class HomeDashboardScreen extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
+              color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.blur_on_rounded, color: _lime, size: 24),
@@ -411,7 +411,7 @@ class HomeDashboardScreen extends StatelessWidget {
             width: 38,
             height: 34,
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.25),
+              color: Colors.black.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(
@@ -691,7 +691,7 @@ class _BarsPainter extends CustomPainter {
       final x = size.width - (i * 7.4);
       final height = 10 + (i * 3.1);
       final opacity = (0.08 + i * 0.018).clamp(0.0, 0.35);
-      paint.color = HomeDashboardScreen._lime.withOpacity(opacity);
+      paint.color = HomeDashboardScreen._lime.withValues(alpha: opacity);
       canvas.drawLine(
         Offset(x, size.height),
         Offset(x, size.height - height),

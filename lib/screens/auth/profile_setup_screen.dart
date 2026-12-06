@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -50,7 +50,7 @@ const _countries = [
 /// The questions of the identity (KYC) step, one per screen.
 enum _Q { name, phone, gender, region, address, docType, front, back, selfie }
 
-/// Identity verification, asked one question per screen right after Google
+/// Identity verification, asked one question per screen right after provider
 /// confirms the account: legal name, mobile number, gender, region,
 /// residential address, document type, both sides of the document and a
 /// selfie. Everything is sent together at the end for review.
@@ -78,6 +78,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String? _fieldError;
   String? _error;
   bool _submitting = false;
+  bool _skipping = false;
   int _submitStage = 0; // 0..4 items ticked on the submitting screen
 
   _Q get _q => _Q.values[_index];
@@ -186,6 +187,30 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _error = null;
       _index--;
     });
+  }
+
+  /// Testing: skips the identity questions. The backend approves the
+  /// account right away; the details can be added later from Profile.
+  Future<void> _skip() async {
+    if (_submitting || _skipping) return;
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _skipping = true;
+      _error = null;
+    });
+    try {
+      await ApiService.skipProfile();
+      if (!mounted) return;
+      setState(() => _skipping = false);
+      AuthFlow.afterProfile(context, widget.data);
+    } on ApiException catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _skipping = false;
+        _error = err.message;
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -346,6 +371,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             onNext: _next,
             nextLabel: _q == _Q.selfie ? 'Submit' : 'Next',
             nextEnabled: _answered,
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: _skipping ? null : _skip,
+            child: Text(
+              _skipping ? 'Skipping…' : 'Skip for now',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),

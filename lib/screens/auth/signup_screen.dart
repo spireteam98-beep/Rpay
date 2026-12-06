@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../services/api_service.dart';
 import '../../constants/app_theme.dart';
 import '../../widgets/ui/wayaki_glow_button.dart';

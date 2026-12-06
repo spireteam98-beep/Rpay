@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../models/cryptocurrency.dart';
 import '../widgets/bybit_wallet_ui.dart';
@@ -90,7 +90,7 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.14),
+                color: Colors.black.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.arrow_back_rounded, color: Colors.white),
@@ -108,7 +108,7 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.14),
+              color: Colors.black.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.info_outline_rounded, color: Colors.white),

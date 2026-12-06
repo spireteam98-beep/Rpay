@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'kyc_review_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -465,7 +465,7 @@ class _AgentScreenState extends State<AgentScreen> {
               color: (status == 'SUSPENDED' || status == 'REJECTED'
                       ? BybitPalette.red
                       : BybitPalette.accent)
-                  .withOpacity(0.12),
+                  .withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
@@ -1240,7 +1240,7 @@ class _ProductPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.14),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Row(

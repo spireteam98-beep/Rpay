@@ -1,5 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import 'google_auth_service.dart';
+import 'firebase_auth_service.dart';
 import 'realtime_service.dart';
 
 class AuthService {
@@ -71,8 +71,8 @@ class AuthService {
     await _prefs.setBool(_biometricLockKey, value);
   }
 
-  /// Marks onboarding finished after Google sign-in → profile → PIN.
-  static Future<void> completeGoogleSignIn({
+  /// Marks onboarding finished after provider sign-in → profile → PIN.
+  static Future<void> completeFirebaseSignIn({
     required String fullName,
     required String email,
     required String phoneNumber,
@@ -89,6 +89,6 @@ class AuthService {
     await _prefs.setBool(_signedInKey, false);
     await _prefs.setBool(_biometricLockKey, false);
     unlockedThisSession = false;
-    await GoogleAuthService.signOut();
+    await FirebaseAuthService.signOut();
   }
 }

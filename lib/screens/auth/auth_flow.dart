@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -29,8 +29,8 @@ class OnboardingData {
   String get fullName => '$firstName $lastName'.trim();
 }
 
-/// The Google-first onboarding sequence:
-///   1. Continue with Google (WelcomeScreen)
+/// The provider sign-in onboarding sequence:
+///   1. Continue with Apple on iOS or Google elsewhere (WelcomeScreen)
 ///   2. Identity (KYC) — name, phone, gender, address, ID document
 ///                                                (new users only)
 ///   3. Agent short code — optional, skippable    (new users only)
@@ -41,18 +41,18 @@ class OnboardingData {
 class AuthFlow {
   static const totalSteps = 12;
 
-  /// Called right after the backend accepted the Google sign-in.
-  static Future<void> afterGoogle(
+  /// Called right after the backend accepted a Firebase provider sign-in.
+  static Future<void> afterFirebaseSignIn(
     BuildContext context,
-    GoogleSignInResult result, {
-    String? googleDisplayName,
+    FirebaseSignInResult result, {
+    String? providerDisplayName,
   }) async {
     var first = result.firstName;
     var last = result.lastName;
     if (first.isEmpty && last.isEmpty) {
       final source =
-          (googleDisplayName?.trim().isNotEmpty ?? false)
-              ? googleDisplayName!.trim()
+          (providerDisplayName?.trim().isNotEmpty ?? false)
+              ? providerDisplayName!.trim()
               : result.fullName;
       final parts = source.split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
       first = parts.isNotEmpty ? parts.first : '';
@@ -114,7 +114,7 @@ class AuthFlow {
       phoneNumber: data.phone,
       email: data.email,
     );
-    await AuthService.completeGoogleSignIn(
+    await AuthService.completeFirebaseSignIn(
       fullName: data.fullName,
       email: data.email,
       phoneNumber: data.phone,

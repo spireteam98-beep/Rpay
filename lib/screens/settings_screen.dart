@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
@@ -699,7 +699,7 @@ class _LinkedAccountsScreen extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: account.accent.withOpacity(0.18),
+                        color: account.accent.withValues(alpha: 0.18),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(

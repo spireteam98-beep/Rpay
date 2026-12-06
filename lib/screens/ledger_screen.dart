@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/ledger_entry.dart';
@@ -122,8 +122,8 @@ class LedgerScreen extends StatelessWidget {
                     radius: 25,
                     backgroundColor:
                         balanced
-                            ? BybitPalette.green.withOpacity(0.15)
-                            : BybitPalette.red.withOpacity(0.15),
+                            ? BybitPalette.green.withValues(alpha: 0.15)
+                            : BybitPalette.red.withValues(alpha: 0.15),
                     child: Icon(
                       balanced
                           ? Icons.check_circle_rounded

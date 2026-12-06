@@ -1,8 +1,9 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-import '../firebase_options.dart';
+import 'firebase_auth_service.dart';
 
 class GoogleAuthException implements Exception {
   final String message;
@@ -19,41 +20,20 @@ class GoogleAuthException implements Exception {
 /// Firebase ID token that the backend verifies (POST /auth/firebase) and
 /// swaps for that JWT.
 class GoogleAuthService {
-  static bool _ready = false;
-  static Future<void>? _initFuture;
-
   /// True once Firebase initialised with real (non-placeholder) options.
-  static bool get isConfigured => _ready;
+  static bool get isConfigured => FirebaseAuthService.isConfigured;
 
   /// True when this platform has real Firebase options (even if the
   /// background init hasn't finished yet).
-  static bool get hasOptions =>
-      !DefaultFirebaseOptions.currentPlatform.apiKey.startsWith('REPLACE_');
+  static bool get hasOptions => FirebaseAuthService.hasOptions;
 
   /// Starts Firebase in the background without delaying the first frame.
   /// [signIn] waits for it only when the user actually taps Google.
   static void warmUp() {
-    _initFuture ??= init();
+    unawaited(FirebaseAuthService.warmUp());
   }
 
-  static Future<void> init() async {
-    final options = DefaultFirebaseOptions.currentPlatform;
-    if (options.apiKey.startsWith('REPLACE_')) {
-      debugPrint(
-        '[GoogleAuth] firebase_options.dart is a placeholder — run '
-        '`flutterfire configure` to enable Google sign-in.',
-      );
-      return;
-    }
-    try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: options);
-      }
-      _ready = true;
-    } catch (err) {
-      debugPrint('[GoogleAuth] Firebase init failed: $err');
-    }
-  }
+  static Future<void> init() => FirebaseAuthService.init();
 
   /// Opens the Google account picker. Returns a fresh Firebase ID token,
   /// or null if the user closed the picker.
@@ -61,8 +41,8 @@ class GoogleAuthService {
     // Only wait for Firebase when it isn't up yet. Any await before the
     // popup opens can cost the browser's "user tapped" permission, and
     // Safari/iOS then blocks the Google window outright.
-    if (!_ready) await (_initFuture ??= init());
-    if (!_ready) {
+    if (!isConfigured) await FirebaseAuthService.ensureInitialized();
+    if (!isConfigured) {
       throw const GoogleAuthException(
         'Google sign-in is not set up yet. Please try again later.',
       );
@@ -143,8 +123,8 @@ class GoogleAuthService {
   /// Returns a Firebase ID token, or null if there was no pending redirect.
   static Future<String?> completeRedirectSignIn() async {
     if (!kIsWeb) return null;
-    await (_initFuture ??= init());
-    if (!_ready) return null;
+    await FirebaseAuthService.ensureInitialized();
+    if (!isConfigured) return null;
     try {
       final result = await FirebaseAuth.instance.getRedirectResult();
       return await result.user?.getIdToken(true);
@@ -159,8 +139,8 @@ class GoogleAuthService {
   /// this site (for example by the landing page's own Google button).
   /// Returns null when nobody is signed in.
   static Future<String?> currentUserToken() async {
-    await (_initFuture ??= init());
-    if (!_ready) return null;
+    await FirebaseAuthService.ensureInitialized();
+    if (!isConfigured) return null;
     final auth = FirebaseAuth.instance;
     final user = auth.currentUser ?? await auth.authStateChanges().first;
     return user?.getIdToken(true);
@@ -168,16 +148,9 @@ class GoogleAuthService {
 
   /// Google display name of the signed-in Firebase user, if any — used to
   /// prefill first/last name on the profile step.
-  static String? get displayName =>
-      _ready ? FirebaseAuth.instance.currentUser?.displayName : null;
+  static String? get displayName => FirebaseAuthService.displayName;
 
   static Future<void> signOut() async {
-    if (_initFuture != null) await _initFuture;
-    if (!_ready) return;
-    try {
-      await FirebaseAuth.instance.signOut();
-    } catch (_) {
-      /* already signed out */
-    }
+    await FirebaseAuthService.signOut();
   }
 }

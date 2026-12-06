@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/cryptocurrency.dart';
 import 'touch_scale.dart';
 import 'bybit_wallet_ui.dart';
@@ -8,8 +8,7 @@ class CryptoListItem extends StatelessWidget {
   final Cryptocurrency crypto;
   final VoidCallback onTap;
 
-  const CryptoListItem({Key? key, required this.crypto, required this.onTap})
-    : super(key: key);
+  const CryptoListItem({super.key, required this.crypto, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

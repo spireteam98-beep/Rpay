@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models/ledger_entry.dart';
@@ -46,7 +46,7 @@ class TransactionDetailScreen extends StatelessWidget {
                       backgroundColor:
                           balanced
                               ? BybitPalette.accent
-                              : BybitPalette.red.withOpacity(0.16),
+                              : BybitPalette.red.withValues(alpha: 0.16),
                       child: Icon(
                         balanced
                             ? Icons.check_rounded

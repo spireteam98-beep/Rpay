@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../state/kash_app_state.dart';
@@ -11,7 +11,7 @@ import 'trading_screen.dart';
 import 'wallet_screen.dart';
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({Key? key}) : super(key: key);
+  const MainNavigation({super.key});
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -160,7 +160,7 @@ class _MainNavigationState extends State<MainNavigation> {
                 border: Border.all(color: _barColor, width: 4),
                 boxShadow: [
                   BoxShadow(
-                    color: BybitPalette.accent.withOpacity(0.35),
+                    color: BybitPalette.accent.withValues(alpha: 0.35),
                     blurRadius: 16,
                     offset: const Offset(0, 6),
                   ),

@@ -9,6 +9,7 @@ const email = require('../services/email');
 const storage = require('../services/storage');
 const { creditAgentCommission } = require('../services/commission');
 const firebaseAuth = require('../services/firebaseAuth');
+const kycReview = require('../services/kycReview');
 
 const router = express.Router();
 
@@ -324,10 +325,11 @@ function isPlaceholderPhone(phone) {
   return !phone || phone.startsWith('g:') || phone.startsWith('tg:');
 }
 
-/** The onboarding state the app needs after any Google sign-in. */
+/** The onboarding state the app needs after any Firebase provider sign-in. */
 function onboardingState(row) {
   return {
-    profileComplete: !isPlaceholderPhone(row.phone),
+    // A tester who skipped the identity step (testing mode) counts as done.
+    profileComplete: !isPlaceholderPhone(row.phone) || Boolean(row.profile_completed_at),
     hasPin: Boolean(row.pin_hash),
     profile: {
       firstName: row.first_name || '',
@@ -340,10 +342,10 @@ function onboardingState(row) {
 }
 
 /**
- * POST /auth/firebase { idToken } — Google sign-in through Firebase
+ * POST /auth/firebase { idToken } — Apple or Google sign-in through Firebase
  * Authentication. Serves as both signup and login:
  *   1. a user already linked to this Firebase UID signs straight in;
- *   2. otherwise an existing account with the same (Google-verified) email
+ *   2. otherwise an existing account with the same verified email
  *      is linked to the UID, so pre-Google users keep their wallet;
  *   3. otherwise a new account is created with a placeholder phone and the
  *      same wallet + virtual-account provisioning as /auth/signup.
@@ -353,7 +355,7 @@ function onboardingState(row) {
 router.post('/firebase', async (req, res, next) => {
   try {
     if (!firebaseAuth.isConfigured()) {
-      return res.status(503).json({ error: 'Google sign-in is not configured' });
+      return res.status(503).json({ error: 'Firebase sign-in is not configured' });
     }
 
     let claims;
@@ -361,20 +363,32 @@ router.post('/firebase', async (req, res, next) => {
       claims = await firebaseAuth.verifyIdToken(String(req.body?.idToken || ''));
     } catch (err) {
       if (err instanceof firebaseAuth.FirebaseAuthError) {
-        await logFailedLogin(null, null, 'google', `invalid_token: ${err.message}`.slice(0, 200), req);
+        await logFailedLogin(null, null, 'firebase', `invalid_token: ${err.message}`.slice(0, 200), req);
         return res.status(401).json({ error: err.message });
       }
       throw err;
     }
 
+    const signInProvider = claims.firebase?.sign_in_provider;
+    const authMethod =
+      signInProvider === 'apple.com'
+        ? 'apple'
+        : signInProvider === 'google.com'
+          ? 'google'
+          : null;
+    if (!authMethod) {
+      return res.status(401).json({ error: 'Unsupported sign-in provider' });
+    }
+
     const firebaseUid = claims.sub;
     const cleanEmail = normalizeEmail(claims.email);
     if (!cleanEmail || claims.email_verified !== true) {
-      return res.status(400).json({ error: 'Your Google account needs a verified email address' });
+      return res.status(400).json({ error: 'Your Apple or Google account needs a verified email address' });
     }
 
     const userColumns = `id, full_name, first_name, last_name, email, phone, pin_hash,
-                         firebase_uid, deletion_requested_at, status`;
+                         firebase_uid, deletion_requested_at, status,
+                         profile_completed_at, kyc_status`;
 
     let user = (
       await pool.query(`SELECT ${userColumns} FROM users WHERE firebase_uid = $1`, [firebaseUid])
@@ -393,7 +407,7 @@ router.post('/firebase', async (req, res, next) => {
       if (byEmail && byEmail.firebase_uid && byEmail.firebase_uid !== firebaseUid) {
         return res
           .status(409)
-          .json({ error: 'This email is already linked to a different Google account' });
+          .json({ error: 'This email is already linked to a different sign-in account' });
       }
       if (byEmail) {
         await pool.query(
@@ -406,11 +420,11 @@ router.post('/firebase', async (req, res, next) => {
 
     if (user) {
       if (user.deletion_requested_at) {
-        await logFailedLogin(user.id, cleanEmail, 'google', 'account_deleted', req);
+        await logFailedLogin(user.id, cleanEmail, authMethod, 'account_deleted', req);
         return res.status(403).json({ error: 'This account has been deleted' });
       }
       if (user.status === 'SUSPENDED') {
-        await logFailedLogin(user.id, cleanEmail, 'google', 'account_suspended', req);
+        await logFailedLogin(user.id, cleanEmail, authMethod, 'account_suspended', req);
         return res.status(403).json({ error: 'This account has been suspended. Contact support.' });
       }
     } else {
@@ -458,7 +472,22 @@ router.post('/firebase', async (req, res, next) => {
       };
     }
 
-    await logLoginEvent(user.id, 'login', 'google', req);
+    // Testing mode: customers still waiting for review are let in now.
+    if (config.autoApproveKyc && user.kyc_status === 'PENDING_REVIEW') {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await kycReview.autoApprove(client, user.id);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        console.error('[auth] auto-approve on sign-in failed:', err.message);
+      } finally {
+        client.release();
+      }
+    }
+
+    await logLoginEvent(user.id, 'login', authMethod, req);
     res.status(isNewUser ? 201 : 200).json({
       token: signToken(user.id),
       isNewUser,
@@ -470,8 +499,36 @@ router.post('/firebase', async (req, res, next) => {
 });
 
 /**
+ * POST /auth/profile/skip — testing mode only (config.autoApproveKyc): lets a
+ * new customer skip the identity step. Marks the profile done and approves
+ * the account so they land straight in the app; they can still add their
+ * details later from Profile.
+ */
+router.post('/profile/skip', requireAuth, async (req, res, next) => {
+  if (!config.autoApproveKyc) {
+    return res.status(403).json({ error: 'Please complete your identity details to continue' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'UPDATE users SET profile_completed_at = COALESCE(profile_completed_at, now()) WHERE id = $1',
+      [req.userId],
+    );
+    await kycReview.autoApprove(client, req.userId);
+    await client.query('COMMIT');
+    res.json({ skipped: true, kycStatus: 'APPROVED' });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+/**
  * POST /auth/profile/complete { firstName, lastName, phone } — the profile
- * step right after Google sign-in. Replaces the placeholder phone with the
+ * step right after provider sign-in. Replaces the placeholder phone with the
  * real one (E.164, e.g. +254712345678) and records the name split.
  */
 router.post('/profile/complete', requireAuth, async (req, res, next) => {
@@ -565,8 +622,13 @@ router.post('/profile/complete', requireAuth, async (req, res, next) => {
         decoded.selfie.buf, decoded.selfie.type,
       ],
     );
+    let kycStatus = 'PENDING_REVIEW';
+    if (config.autoApproveKyc) {
+      await kycReview.autoApprove(client, req.userId);
+      kycStatus = 'APPROVED';
+    }
     await client.query('COMMIT');
-    res.json({ fullName, firstName, lastName, phone, kycStatus: 'PENDING_REVIEW' });
+    res.json({ fullName, firstName, lastName, phone, kycStatus });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
     next(err);

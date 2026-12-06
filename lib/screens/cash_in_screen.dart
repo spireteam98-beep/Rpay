@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/kash_account.dart';
 import '../state/kash_app_state.dart';
@@ -356,7 +356,7 @@ class _MethodTile extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: BybitPalette.accent.withOpacity(0.14),
+                  color: BybitPalette.accent.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: BybitPalette.accent, size: 20),
@@ -622,7 +622,7 @@ class _ProcessStep extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: wallet.accent.withOpacity(0.18),
+                  color: wallet.accent.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(wallet.icon, color: wallet.accent, size: 20),

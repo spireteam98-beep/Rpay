@@ -148,6 +148,12 @@ const config = {
   // in production; local dev needs `gcloud auth application-default login`.
   avatarBucket: (process.env.AVATAR_BUCKET || 'wayaki-avatars').trim(),
 
+  // TESTING MODE: approve every new customer's KYC automatically (and let
+  // them skip the identity step) so testers get straight into the app
+  // without an admin. ON unless AUTO_APPROVE_KYC=false — set that on
+  // Railway to bring back manual admin review before a public launch.
+  autoApproveKyc: (process.env.AUTO_APPROVE_KYC || 'true').trim().toLowerCase() !== 'false',
+
   // Force-update gate (GET /app/version) — the app refuses to proceed past
   // its splash screen when its own build number is below
   // MIN_ANDROID_BUILD_NUMBER. Bump that env var on Railway (no redeploy of

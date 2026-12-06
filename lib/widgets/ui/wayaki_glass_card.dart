@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
 class WayakiGlassCard extends StatelessWidget {
@@ -27,12 +27,12 @@ class WayakiGlassCard extends StatelessWidget {
           height: height,
           padding: padding,
           decoration: BoxDecoration(
-            color: AppTheme.cardDarkBackground.withOpacity(0.75),
+            color: AppTheme.cardDarkBackground.withValues(alpha: 0.75),
             borderRadius: BorderRadius.circular(AppTheme.rCard),
-            border: Border.all(color: Colors.white.withOpacity(0.12), width: 1.5),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.6),
+                color: Colors.black.withValues(alpha: 0.6),
                 blurRadius: 40,
                 offset: const Offset(0, 10),
               )

@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
 class WayakiGlassInput extends StatefulWidget {
@@ -55,7 +55,7 @@ class _WayakiGlassInputState extends State<WayakiGlassInput> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: AppTheme.cardLightBackground.withOpacity(0.6),
+            color: AppTheme.cardLightBackground.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(AppTheme.rInput),
             border: Border.all(
               color: _isFocused ? AppTheme.primaryColor : AppTheme.glassStroke,
@@ -64,7 +64,7 @@ class _WayakiGlassInputState extends State<WayakiGlassInput> {
             boxShadow: _isFocused
                 ? [
                     BoxShadow(
-                      color: AppTheme.primaryColor.withOpacity(0.15),
+                      color: AppTheme.primaryColor.withValues(alpha: 0.15),
                       blurRadius: 12,
                       offset: const Offset(0, 2),
                     )
@@ -80,7 +80,7 @@ class _WayakiGlassInputState extends State<WayakiGlassInput> {
             style: const TextStyle(color: Colors.white, fontSize: 16),
             decoration: InputDecoration(
               hintText: widget.hintText,
-              hintStyle: TextStyle(color: AppTheme.textGrey.withOpacity(0.7)),
+              hintStyle: TextStyle(color: AppTheme.textGrey.withValues(alpha: 0.7)),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,

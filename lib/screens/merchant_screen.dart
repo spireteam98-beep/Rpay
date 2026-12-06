@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -183,7 +183,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
               color: (status == 'SUSPENDED'
                       ? BybitPalette.red
                       : BybitPalette.accent)
-                  .withOpacity(0.12),
+                  .withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(

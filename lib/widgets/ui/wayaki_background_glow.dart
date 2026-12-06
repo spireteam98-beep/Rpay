@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
 class WayakiBackgroundGlow extends StatelessWidget {
@@ -23,7 +23,7 @@ class WayakiBackgroundGlow extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.primaryColor.withOpacity(0.20),
+              color: AppTheme.primaryColor.withValues(alpha: 0.20),
             ),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 120, sigmaY: 120),
@@ -41,7 +41,7 @@ class WayakiBackgroundGlow extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.limeDeep.withOpacity(0.15),
+              color: AppTheme.limeDeep.withValues(alpha: 0.15),
             ),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 120, sigmaY: 120),

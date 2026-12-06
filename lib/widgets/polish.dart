@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'bybit_wallet_ui.dart';
 import 'touch_scale.dart';
@@ -308,7 +308,7 @@ class BybitToast {
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: color.withOpacity(0.35), width: 1),
+            side: BorderSide(color: color.withValues(alpha: 0.35), width: 1),
           ),
           content: Row(
             children: [

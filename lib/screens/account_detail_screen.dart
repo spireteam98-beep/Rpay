@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/kash_account.dart';
 import '../state/kash_app_state.dart';
@@ -62,7 +62,7 @@ class AccountDetailScreen extends StatelessWidget {
         border: Border.all(
           color:
               account.type == KashAccountType.crypto
-                  ? BybitPalette.accent.withOpacity(0.4)
+                  ? BybitPalette.accent.withValues(alpha: 0.4)
                   : const Color(0xFF2C2C2E),
         ),
       ),
@@ -73,7 +73,7 @@ class AccountDetailScreen extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: account.accent.withOpacity(0.16),
+              color: account.accent.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(account.icon, color: account.accent, size: 24),

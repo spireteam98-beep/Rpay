@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -40,7 +40,7 @@ import '../constants/brand.dart';
 /// sheet that rises over it holding quick actions, a promo card,
 /// highlights, accounts and recent activity.
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({Key? key}) : super(key: key);
+  const WalletScreen({super.key});
 
   @override
   State<WalletScreen> createState() => _WalletScreenState();
@@ -400,7 +400,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   Text(
                     'Total balance',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
+                      color: Colors.white.withValues(alpha: 0.9),
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -517,7 +517,7 @@ class _WalletScreenState extends State<WalletScreen> {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: color ?? Colors.black.withOpacity(0.18),
+          color: color ?? Colors.black.withValues(alpha: 0.18),
           shape: BoxShape.circle,
         ),
         child: child,
@@ -1817,10 +1817,10 @@ class _WalletScreenState extends State<WalletScreen> {
         width: 140,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: BybitPalette.surface.withOpacity(0.5),
+          color: BybitPalette.surface.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: Colors.white.withOpacity(0.18),
+            color: Colors.white.withValues(alpha: 0.18),
             style: BorderStyle.solid,
           ),
         ),
@@ -2185,7 +2185,7 @@ class _AddCurrencySheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: BybitPalette.muted.withOpacity(0.4),
+                color: BybitPalette.muted.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -2322,7 +2322,7 @@ class _ConvertSheetState extends State<_ConvertSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: BybitPalette.muted.withOpacity(0.4),
+                  color: BybitPalette.muted.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -2481,7 +2481,7 @@ class _SampleTx {
 
   _SampleTx.icon(this.title, this.subtitle, this.amount,
       {this.credit = false,
-      required IconData this.icon,
+      required this.icon,
       required this.color,
       required this.at})
       : asset = null,

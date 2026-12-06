@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../models/cryptocurrency.dart';
 import '../widgets/bybit_wallet_ui.dart';
@@ -7,7 +7,7 @@ import '../widgets/touch_scale.dart';
 class WithdrawScreen extends StatefulWidget {
   final Cryptocurrency? selectedCrypto;
 
-  const WithdrawScreen({Key? key, this.selectedCrypto}) : super(key: key);
+  const WithdrawScreen({super.key, this.selectedCrypto});
 
   @override
   State<WithdrawScreen> createState() => _WithdrawScreenState();

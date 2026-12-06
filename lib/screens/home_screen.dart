@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/kash_account.dart';
 import '../state/kash_app_state.dart';
@@ -14,7 +14,7 @@ import 'send_money_screen.dart';
 import 'swap_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +138,7 @@ class HomeScreen extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: BybitPalette.accent.withOpacity(0.14),
+                  color: BybitPalette.accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
@@ -314,7 +314,7 @@ class HomeScreen extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: account.accent.withOpacity(0.16),
+                color: account.accent.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(account.icon, color: account.accent, size: 23),
@@ -353,7 +353,7 @@ class HomeScreen extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: account.accent.withOpacity(0.14),
+                      color: account.accent.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(100),
                     ),
                     child: Text(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/polish.dart';
@@ -30,7 +30,7 @@ class TierBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.14),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Text(
@@ -266,7 +266,7 @@ class _AgentNetworkScreenState extends State<AgentNetworkScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.14),
+                color: statusColor.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(100),
               ),
               child: Text(

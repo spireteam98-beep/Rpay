@@ -1,11 +1,12 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/api_service.dart';
+import '../../services/firebase_auth_service.dart';
 import '../../services/google_auth_service.dart';
 import '../../widgets/bybit_wallet_ui.dart';
 import '../../widgets/touch_scale.dart';
@@ -14,10 +15,8 @@ import 'auth_ui.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/fareenn_card.dart';
 
-/// The front door — one "Continue with Google" button for both new and
-/// returning users. Google confirms the account through Firebase, the
-/// backend swaps that for a session, and [AuthFlow] routes the user to
-/// whatever onboarding step is still missing.
+/// The front door — Google confirms the account through Firebase, then the
+/// backend exchanges that token for a session before [AuthFlow] continues.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -35,7 +34,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(() => _offset.value = _scroll.offset);
-    if (!GoogleAuthService.hasOptions) {
+    if (!FirebaseAuthService.hasOptions) {
       _error = 'Google sign-in is not set up for this platform yet.';
     }
     // Picks up a sign-in that used the full-page redirect fallback.
@@ -123,14 +122,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     try {
       final result = await ApiService.firebaseLogin(idToken: idToken);
       if (!mounted) return;
-      await AuthFlow.afterGoogle(
+      await AuthFlow.afterFirebaseSignIn(
         context,
         result,
-        googleDisplayName: GoogleAuthService.displayName,
+        providerDisplayName: FirebaseAuthService.displayName,
       );
       if (mounted) setState(() => _busy = false);
     } on ApiException catch (err) {
-      await GoogleAuthService.signOut();
+      await FirebaseAuthService.signOut();
       if (mounted) {
         setState(() {
           _busy = false;
@@ -139,7 +138,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       }
     } catch (err) {
       debugPrint('[Welcome] Backend sign-in failed: $err');
-      await GoogleAuthService.signOut();
+      await FirebaseAuthService.signOut();
       if (mounted) {
         setState(() {
           _busy = false;
@@ -186,29 +185,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   /// Centres content in a 1120px column with the page gutter.
   Widget _center(Widget child) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1160),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: child,
-          ),
-        ),
-      );
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1160),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: child,
+      ),
+    ),
+  );
 
   /// Fades and lifts a section into place shortly after the page opens.
   Widget _reveal(int order, Widget child) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: Duration(milliseconds: 650 + order * 140),
-        curve: Curves.easeOutCubic,
-        builder: (context, v, child) => Opacity(
+    tween: Tween(begin: 0, end: 1),
+    duration: Duration(milliseconds: 650 + order * 140),
+    curve: Curves.easeOutCubic,
+    builder:
+        (context, v, child) => Opacity(
           opacity: v,
           child: Transform.translate(
             offset: Offset(0, 46 * (1 - v)),
             child: child,
           ),
         ),
-        child: child,
-      );
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -278,14 +278,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               duration: const Duration(milliseconds: 250),
               padding: EdgeInsets.only(top: top),
               decoration: BoxDecoration(
-                color: scrolled
-                    ? BybitPalette.accent.withAlpha(200)
-                    : BybitPalette.accent,
+                color:
+                    scrolled
+                        ? BybitPalette.accent.withAlpha(200)
+                        : BybitPalette.accent,
                 border: Border(
                   bottom: BorderSide(
-                    color: scrolled
-                        ? const Color(0x1FFFFFFF)
-                        : const Color(0x00FFFFFF),
+                    color:
+                        scrolled
+                            ? const Color(0x1FFFFFFF)
+                            : const Color(0x00FFFFFF),
                   ),
                 ),
               ),
@@ -296,11 +298,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     children: [
                       const FareennLogo(height: 34),
                       const Spacer(),
-                      _roundButton(Icons.notifications_none_rounded,
-                          'Notifications'),
+                      _roundButton(
+                        Icons.notifications_none_rounded,
+                        'Notifications',
+                      ),
                       const SizedBox(width: 10),
-                      _roundButton(Icons.person_outline_rounded, 'Sign in',
-                          ring: true),
+                      _roundButton(
+                        Icons.person_outline_rounded,
+                        'Sign in',
+                        ring: true,
+                      ),
                     ],
                   ),
                 ),
@@ -323,13 +330,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           child: _center(
             ValueListenableBuilder<double>(
               valueListenable: _offset,
-              builder: (context, y, child) => Opacity(
-                opacity: (1 - y / 420).clamp(0.0, 1.0).toDouble(),
-                child: Transform.translate(
-                  offset: Offset(0, y * 0.28),
-                  child: child,
-                ),
-              ),
+              builder:
+                  (context, y, child) => Opacity(
+                    opacity: (1 - y / 420).clamp(0.0, 1.0).toDouble(),
+                    child: Transform.translate(
+                      offset: Offset(0, y * 0.28),
+                      child: child,
+                    ),
+                  ),
               child: _reveal(
                 0,
                 Column(
@@ -363,8 +371,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        _roundButton(Icons.visibility_outlined,
-                            'Sign in to see your balance'),
+                        _roundButton(
+                          Icons.visibility_outlined,
+                          'Sign in to see your balance',
+                        ),
                       ],
                     ),
                     const SizedBox(height: 26),
@@ -390,8 +400,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                   ),
                                 ),
                                 SizedBox(width: 6),
-                                Icon(Icons.chevron_right_rounded,
-                                    color: Colors.white),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: Colors.white,
+                                ),
                               ],
                             ),
                           ),
@@ -400,23 +412,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           onTap: _signIn,
                           child: Container(
                             height: 52,
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 26),
+                            padding: const EdgeInsets.symmetric(horizontal: 26),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                  color: Colors.white, width: 2.5),
+                                color: Colors.white,
+                                width: 2.5,
+                              ),
                             ),
                             child: const Center(
                               widthFactor: 1,
                               child: Text(
-                              'Open free account',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
+                                'Open free account',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
                             ),
                           ),
                         ),
@@ -438,7 +451,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         color: BybitPalette.bg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         boxShadow: [
-          BoxShadow(color: Color(0x40000000), blurRadius: 30, offset: Offset(0, -12)),
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 30,
+            offset: Offset(0, -12),
+          ),
         ],
       ),
       padding: EdgeInsets.only(
@@ -464,32 +481,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   Widget _quickActions() {
     Widget item(IconData icon, String label) => Expanded(
-          child: TouchScale(
-            onTap: _signIn,
-            child: Column(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: _tile,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Icon(icon, color: BybitPalette.accentIcon, size: 26),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFFE5E5E5),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+      child: TouchScale(
+        onTap: _signIn,
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: _tile,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(icon, color: BybitPalette.accentIcon, size: 26),
             ),
-          ),
-        );
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFFE5E5E5),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 540),
       child: Row(
@@ -562,13 +579,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     child: const Center(
                       widthFactor: 1,
                       child: Text(
-                      'Get Your Card',
-                      style: TextStyle(
-                        color: _bannerRed,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        'Get Your Card',
+                        style: TextStyle(
+                          color: _bannerRed,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 ),
@@ -602,23 +619,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                     Padding(
                       padding: EdgeInsets.all(wide ? 56 : 24),
-                      child: wide
-                          ? Row(
-                              children: [
-                                Expanded(child: pitch),
-                                const SizedBox(width: 32),
-                                Expanded(child: card),
-                              ],
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                pitch,
-                                const SizedBox(height: 40),
-                                card,
-                                const SizedBox(height: 16),
-                              ],
-                            ),
+                      child:
+                          wide
+                              ? Row(
+                                children: [
+                                  Expanded(child: pitch),
+                                  const SizedBox(width: 32),
+                                  Expanded(child: card),
+                                ],
+                              )
+                              : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  pitch,
+                                  const SizedBox(height: 40),
+                                  card,
+                                  const SizedBox(height: 16),
+                                ],
+                              ),
                     ),
                   ],
                 ),
@@ -647,8 +665,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              "Sign in or create your account with Google. New here? "
+            Text(
+              'Sign in or create your account with Google. New here? '
               "We'll set up your profile, PIN and Face ID next.",
               textAlign: TextAlign.center,
               style: TextStyle(

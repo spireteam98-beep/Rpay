@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
 class WayakiGlowButton extends StatefulWidget {
@@ -60,13 +60,13 @@ class _WayakiGlowButtonState extends State<WayakiGlowButton> with SingleTickerPr
             boxShadow: [
               if (widget.isPrimary && !isDisabled && (_isHovered || _isPressed))
                 BoxShadow(
-                  color: AppTheme.primaryColor.withOpacity(_isPressed ? 0.4 : 0.25),
+                  color: AppTheme.primaryColor.withValues(alpha: _isPressed ? 0.4 : 0.25),
                   blurRadius: _isPressed ? 20 : 30,
                   offset: Offset(0, _isPressed ? 4 : 8),
                 )
               else if (widget.isPrimary && !isDisabled)
                 BoxShadow(
-                  color: AppTheme.primaryColor.withOpacity(0.15),
+                  color: AppTheme.primaryColor.withValues(alpha: 0.15),
                   blurRadius: 15,
                   offset: const Offset(0, 4),
                 ),

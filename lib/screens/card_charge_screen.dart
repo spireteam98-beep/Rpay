@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/api_service.dart';
@@ -17,7 +17,11 @@ enum _Stage { amount, tap, pin, charging, done }
 class CardChargeScreen extends StatefulWidget {
   final String merchantId;
   final String merchantName;
-  const CardChargeScreen({super.key, required this.merchantId, required this.merchantName});
+  const CardChargeScreen({
+    super.key,
+    required this.merchantId,
+    required this.merchantName,
+  });
 
   @override
   State<CardChargeScreen> createState() => _CardChargeScreenState();
@@ -54,9 +58,11 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
         return;
       }
       if (k == '⌫') {
-        if (_amount.isNotEmpty) _amount = _amount.substring(0, _amount.length - 1);
+        if (_amount.isNotEmpty)
+          _amount = _amount.substring(0, _amount.length - 1);
       } else if (k == '.') {
-        if (!_amount.contains('.')) _amount = _amount.isEmpty ? '0.' : '$_amount.';
+        if (!_amount.contains('.'))
+          _amount = _amount.isEmpty ? '0.' : '$_amount.';
       } else {
         final dot = _amount.indexOf('.');
         if (dot >= 0 && _amount.length - dot > 2) return;
@@ -72,7 +78,7 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
   Future<void> _startTap() async {
     if (_value <= 0) return;
     if (!NfcService.supported) {
-      setState(() => _error = 'Use Chrome on an Android phone with NFC turned on to accept card payments.');
+      setState(() => _error = 'NFC is not available on this device.');
       return;
     }
     setState(() {
@@ -91,11 +97,23 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
       });
       await _charge();
     } on NfcException catch (e) {
-      if (mounted) setState(() { _stage = _Stage.amount; _error = e.message; });
+      if (mounted)
+        setState(() {
+          _stage = _Stage.amount;
+          _error = e.message;
+        });
     } on ApiException catch (e) {
-      if (mounted) setState(() { _stage = _Stage.amount; _error = e.message; });
+      if (mounted)
+        setState(() {
+          _stage = _Stage.amount;
+          _error = e.message;
+        });
     } catch (_) {
-      if (mounted) setState(() { _stage = _Stage.amount; _error = 'Card read failed. Try again.'; });
+      if (mounted)
+        setState(() {
+          _stage = _Stage.amount;
+          _error = 'Card read failed. Try again.';
+        });
     }
   }
 
@@ -115,7 +133,12 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
       );
       HapticFeedback.heavyImpact();
       SoundService.paymentSuccess();
-      if (mounted) setState(() { _receipt = receipt; _holder = receipt['holder'] as String?; _stage = _Stage.done; });
+      if (mounted)
+        setState(() {
+          _receipt = receipt;
+          _holder = receipt['holder'] as String?;
+          _stage = _Stage.done;
+        });
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'PIN_REQUIRED') {
@@ -128,7 +151,9 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
         });
         return;
       }
-      final wrongPin = e.message.startsWith('Incorrect PIN') && !e.message.contains('frozen');
+      final wrongPin =
+          e.message.startsWith('Incorrect PIN') &&
+          !e.message.contains('frozen');
       setState(() {
         _error = wrongPin ? e.message : 'Declined: ${e.message}';
         _pin = '';
@@ -139,14 +164,14 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
   }
 
   void _newSale() => setState(() {
-        _stage = _Stage.amount;
-        _amount = '';
-        _pin = '';
-        _tap = null;
-        _holder = null;
-        _receipt = null;
-        _error = null;
-      });
+    _stage = _Stage.amount;
+    _amount = '';
+    _pin = '';
+    _tap = null;
+    _holder = null;
+    _receipt = null;
+    _error = null;
+  });
 
   void _cancel() {
     NfcService.stop();
@@ -157,7 +182,8 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
     });
   }
 
-  String get _money => '${_currency == 'USD' ? '\$' : 'KES '}${_amount.isEmpty ? '0' : _amount}';
+  String get _money =>
+      '${_currency == 'USD' ? '\$' : 'KES '}${_amount.isEmpty ? '0' : _amount}';
 
   @override
   Widget build(BuildContext context) {
@@ -179,15 +205,26 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
     );
   }
 
-  Widget _errorBox() => _error == null
-      ? const SizedBox(height: 0)
-      : Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0x1FFF4D57), borderRadius: BorderRadius.circular(14)),
-          child: Text(_error!, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.35)),
-        );
+  Widget _errorBox() =>
+      _error == null
+          ? const SizedBox(height: 0)
+          : Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0x1FFF4D57),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              _error!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                height: 1.35,
+              ),
+            ),
+          );
 
   Widget _amountView() {
     return Column(
@@ -200,27 +237,54 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
                 onTap: () => setState(() => _currency = c),
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: _currency == c ? BybitPalette.accent : BybitPalette.surface,
+                    color:
+                        _currency == c
+                            ? BybitPalette.accent
+                            : BybitPalette.surface,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(c, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    c,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
           ],
         ),
         const Spacer(),
-        const Text('Amount to charge', style: TextStyle(color: BybitPalette.muted, fontSize: 14)),
+        const Text(
+          'Amount to charge',
+          style: TextStyle(color: BybitPalette.muted, fontSize: 14),
+        ),
         const SizedBox(height: 6),
         FittedBox(
-          child: Text(_money, style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.w800, letterSpacing: -1.5)),
+          child: Text(
+            _money,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 56,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.5,
+            ),
+          ),
         ),
         const Spacer(),
         _errorBox(),
         _keypad(withDot: true),
         const SizedBox(height: 14),
-        BybitPrimaryButton(label: 'Tap card to pay', enabled: _value > 0, onTap: _startTap),
+        BybitPrimaryButton(
+          label: 'Tap card to pay',
+          enabled: _value > 0,
+          onTap: _startTap,
+        ),
       ],
     );
   }
@@ -229,7 +293,14 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
     return Column(
       children: [
         const Spacer(),
-        Text(_money, style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
+        Text(
+          _money,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 40,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: 30),
         Container(
           width: 200,
@@ -239,18 +310,39 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
             color: BybitPalette.accent.withAlpha(30),
             border: Border.all(color: BybitPalette.accent, width: 2),
           ),
-          child: const Icon(Icons.contactless_outlined, color: Colors.white, size: 90),
+          child: const Icon(
+            Icons.contactless_outlined,
+            color: Colors.white,
+            size: 90,
+          ),
         ),
         const SizedBox(height: 30),
-        const Text('Tap Fareenn card to pay', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+        const Text(
+          'Tap Fareenn card to pay',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: 8),
-        const Text('Hold the card on the back of this phone.', style: TextStyle(color: BybitPalette.muted, fontSize: 14.5)),
+        const Text(
+          'Hold the card on the back of this phone.',
+          style: TextStyle(color: BybitPalette.muted, fontSize: 14.5),
+        ),
         const Spacer(),
         TouchScale(
           onTap: _cancel,
           child: const Padding(
             padding: EdgeInsets.all(14),
-            child: Text('Cancel', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ],
@@ -261,11 +353,28 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
     return Column(
       children: [
         const Spacer(),
-        Text(_money, style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
+        Text(
+          _money,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 40,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: 30),
-        const SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 4, color: BybitPalette.accent)),
+        const SizedBox(
+          width: 56,
+          height: 56,
+          child: CircularProgressIndicator(
+            strokeWidth: 4,
+            color: BybitPalette.accent,
+          ),
+        ),
         const SizedBox(height: 24),
-        Text('Processing card •••• ${_tap?.last4 ?? ''}', style: const TextStyle(color: BybitPalette.muted, fontSize: 15)),
+        Text(
+          'Processing card •••• ${_tap?.last4 ?? ''}',
+          style: const TextStyle(color: BybitPalette.muted, fontSize: 15),
+        ),
         const Spacer(),
       ],
     );
@@ -276,14 +385,28 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
     return Column(
       children: [
         const SizedBox(height: 10),
-        Text(_money, style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
+        Text(
+          _money,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 40,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: 6),
         Text(
           '${_holder ?? 'Customer'} · card •••• ${_tap?.last4 ?? ''}',
           style: const TextStyle(color: BybitPalette.muted, fontSize: 14.5),
         ),
         const Spacer(),
-        const Text('Customer: enter your Fareenn PIN', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+        const Text(
+          'Customer: enter your Fareenn PIN',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -295,8 +418,17 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
                 height: 18,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < _pin.length ? BybitPalette.accent : Colors.transparent,
-                  border: Border.all(color: i < _pin.length ? BybitPalette.accent : BybitPalette.muted, width: 2),
+                  color:
+                      i < _pin.length
+                          ? BybitPalette.accent
+                          : Colors.transparent,
+                  border: Border.all(
+                    color:
+                        i < _pin.length
+                            ? BybitPalette.accent
+                            : BybitPalette.muted,
+                    width: 2,
+                  ),
                 ),
               ),
           ],
@@ -304,9 +436,17 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
         const SizedBox(height: 14),
         SizedBox(
           height: 28,
-          child: charging
-              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: BybitPalette.accent))
-              : null,
+          child:
+              charging
+                  ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: BybitPalette.accent,
+                    ),
+                  )
+                  : null,
         ),
         const Spacer(),
         _errorBox(),
@@ -315,7 +455,14 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
           onTap: charging ? null : _cancel,
           child: const Padding(
             padding: EdgeInsets.all(14),
-            child: Text('Cancel', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ],
@@ -331,31 +478,64 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
         Container(
           width: 110,
           height: 110,
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: BybitPalette.green),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: BybitPalette.green,
+          ),
           child: const Icon(Icons.check_rounded, color: Colors.white, size: 64),
         ),
         const SizedBox(height: 24),
-        const Text('Payment approved', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800)),
+        const Text(
+          'Payment approved',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         if (_holder != null) ...[
           const SizedBox(height: 6),
-          Text(_holder!, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+          Text(
+            _holder!,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
         const SizedBox(height: 8),
-        Text('${r['currency'] ?? _currency} $amount · card •••• ${r['last4'] ?? _tap?.last4 ?? ''}',
-            style: const TextStyle(color: BybitPalette.muted, fontSize: 15)),
+        Text(
+          '${r['currency'] ?? _currency} $amount · card •••• ${r['last4'] ?? _tap?.last4 ?? ''}',
+          style: const TextStyle(color: BybitPalette.muted, fontSize: 15),
+        ),
         const SizedBox(height: 4),
-        Text('Ref ${(r['id'] as String? ?? '').split('-').first.toUpperCase()}',
-            style: const TextStyle(color: BybitPalette.muted, fontSize: 13)),
+        Text(
+          'Ref ${(r['id'] as String? ?? '').split('-').first.toUpperCase()}',
+          style: const TextStyle(color: BybitPalette.muted, fontSize: 13),
+        ),
         const SizedBox(height: 14),
-        const Text('E-receipt sent to the customer and to your inbox',
-            style: TextStyle(color: BybitPalette.muted, fontSize: 12.5)),
+        const Text(
+          'E-receipt sent to the customer and to your inbox',
+          style: TextStyle(color: BybitPalette.muted, fontSize: 12.5),
+        ),
         const Spacer(),
         if (r['id'] is String)
           TouchScale(
-            onTap: () => Navigator.of(context).push(kashRoute(ReceiptScreen(receiptId: r['id'] as String))),
+            onTap:
+                () => Navigator.of(
+                  context,
+                ).push(kashRoute(ReceiptScreen(receiptId: r['id'] as String))),
             child: const Padding(
               padding: EdgeInsets.all(14),
-              child: Text('View e-receipt', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+              child: Text(
+                'View e-receipt',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         BybitPrimaryButton(label: 'New sale', onTap: _newSale),
@@ -364,7 +544,20 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
   }
 
   Widget _keypad({required bool withDot}) {
-    final keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', withDot ? '.' : '', '0', '⌫'];
+    final keys = [
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      withDot ? '.' : '',
+      '0',
+      '⌫',
+    ];
     return GridView.count(
       crossAxisCount: 3,
       shrinkWrap: true,
@@ -377,15 +570,30 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
           k.isEmpty
               ? const SizedBox()
               : TouchScale(
-                  onTap: () => _key(k),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: BybitPalette.surface, borderRadius: BorderRadius.circular(16)),
-                    child: k == '⌫'
-                        ? const Icon(Icons.backspace_outlined, color: Colors.white, size: 22)
-                        : Text(k, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w600)),
+                onTap: () => _key(k),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: BybitPalette.surface,
+                    borderRadius: BorderRadius.circular(16),
                   ),
+                  child:
+                      k == '⌫'
+                          ? const Icon(
+                            Icons.backspace_outlined,
+                            color: Colors.white,
+                            size: 22,
+                          )
+                          : Text(
+                            k,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                 ),
+              ),
       ],
     );
   }

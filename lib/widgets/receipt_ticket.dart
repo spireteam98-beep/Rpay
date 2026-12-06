@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'bybit_wallet_ui.dart';
 
 /// A single row on the receipt (e.g. "Reference number" / "000123").

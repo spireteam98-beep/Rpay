@@ -134,4 +134,33 @@ async function reject(client, agent, reviewerUserId, userId, reason) {
   return { rejected: true };
 }
 
-module.exports = { REGIONS, listPending, documentImages, approve, reject };
+/**
+ * Testing mode (config.autoApproveKyc): approves a customer straight away,
+ * as if Fareenn HQ had reviewed them, and issues their Wallet ID. Safe to
+ * call repeatedly — an already-approved customer is left as they are.
+ */
+async function autoApprove(client, userId) {
+  const u = (
+    await client.query(
+      'SELECT kyc_status, wallet_number, region_code FROM users WHERE id = $1 FOR UPDATE',
+      [userId],
+    )
+  ).rows[0];
+  if (!u || u.kyc_status === 'APPROVED') return;
+  const walletNumber = u.wallet_number || (await nextWalletNumber(client, '0', u.region_code));
+  await client.query(
+    `UPDATE users
+        SET kyc_status = 'APPROVED', kyc_tier = GREATEST(kyc_tier, 2),
+            wallet_number = $1, kyc_reviewed_at = now(), kyc_reject_reason = NULL,
+            kyc_submitted_at = COALESCE(kyc_submitted_at, now())
+      WHERE id = $2`,
+    [walletNumber, userId],
+  );
+  await client.query(
+    `UPDATE kyc_documents SET status = 'APPROVED'
+      WHERE id = (SELECT id FROM kyc_documents WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1)`,
+    [userId],
+  );
+}
+
+module.exports = { REGIONS, listPending, documentImages, approve, reject, autoApprove };

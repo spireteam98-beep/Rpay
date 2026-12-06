@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/cryptocurrency.dart';
@@ -526,7 +526,7 @@ class _BuyScreenState extends State<BuyScreen> {
                       color: (crypto.isPriceUp
                               ? BybitPalette.green
                               : BybitPalette.red)
-                          .withOpacity(0.16),
+                          .withValues(alpha: 0.16),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
