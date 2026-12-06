@@ -999,6 +999,67 @@ class ApiService {
       (await _authedGetJson('cards/nfc/receipts/$id'))['receipt']
           as Map<String, dynamic>;
 
+  // ── Phone-to-phone tap to pay (Bluetooth) ─────────────────────────
+
+  static Future<Map<String, dynamic>> _tapPost(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('$baseUrl/cards/tap/$path'),
+            headers: _headers(authed: true),
+            body: jsonEncode(body),
+          )
+          .timeout(_timeout);
+    } catch (_) {
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
+    }
+    final decoded =
+        res.body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200 || res.statusCode == 201) return decoded;
+    throw ApiException(
+      decoded['error'] as String? ?? 'Request failed',
+      code: decoded['code'] as String?,
+      data: decoded,
+    );
+  }
+
+  /// Merchant: opens a tap session ({id, code, amount, currency, status,
+  /// expiresAt}). The code is advertised over Bluetooth.
+  static Future<Map<String, dynamic>> tapStartSession({
+    required String merchantId,
+    required double amount,
+    required String currency,
+  }) async =>
+      (await _tapPost('sessions', {
+            'merchantId': merchantId,
+            'amount': amount,
+            'currency': currency,
+          }))['session']
+          as Map<String, dynamic>;
+
+  /// Merchant: the session's status (WAITING, PAID, CANCELLED, EXPIRED);
+  /// a PAID session carries the receipt.
+  static Future<Map<String, dynamic>> tapSessionStatus(String id) async =>
+      (await _authedGetJson('cards/tap/sessions/$id'))['session']
+          as Map<String, dynamic>;
+
+  static Future<void> tapCancel(String id) =>
+      _tapPost('sessions/$id/cancel', const {});
+
+  /// Customer: pays the merchant session found over Bluetooth from their
+  /// Fareenn wallet. Returns the receipt.
+  static Future<Map<String, dynamic>> tapPay(String code) async =>
+      (await _tapPost('pay', {'code': code}))['receipt']
+          as Map<String, dynamic>;
+
   // ── In-app notification inbox ─────────────────────────────────────
 
   /// { unread: {notifications, messages}, notifications: [...] }

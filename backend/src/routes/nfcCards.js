@@ -8,6 +8,7 @@ const config = require('../config');
 const compliance = require('../services/compliance');
 const notify = require('../services/notify');
 const accounts = require('../services/accounts');
+const { ensureVirtualCard } = require('../services/cards');
 
 /**
  * Fareenn closed-loop NFC cards (MIFARE Classic 1K test cards; NTAG also works).
@@ -114,6 +115,7 @@ function publicCard(row) {
     maskedNumber: row.card_number ? `${row.card_number.slice(0, 4)} •••• •••• ${row.card_number.slice(-4)}` : null,
     expiry: row.expiry,
     label: row.label,
+    virtual: row.chip_type === 'VIRTUAL',
     status: row.status,
     perTxLimitUsd: Number(row.per_tx_limit_usd),
     dailyLimitUsd: Number(row.daily_limit_usd),
@@ -216,7 +218,8 @@ router.post('/nfc/link', async (req, res, next) => {
     }
     const count = (
       await client.query(
-        `SELECT COUNT(*)::int AS n FROM nfc_cards WHERE user_id = $1 AND status <> 'BLOCKED'`,
+        `SELECT COUNT(*)::int AS n FROM nfc_cards
+          WHERE user_id = $1 AND status <> 'BLOCKED' AND chip_type IS DISTINCT FROM 'VIRTUAL'`,
         [req.userId],
       )
     ).rows[0].n;
@@ -247,6 +250,7 @@ router.post('/nfc/link', async (req, res, next) => {
 /** GET /cards/nfc/mine — the user's linked cards. */
 router.get('/nfc/mine', async (req, res, next) => {
   try {
+    await ensureVirtualCard(pool, req.userId);
     const rows = (
       await pool.query('SELECT * FROM nfc_cards WHERE user_id = $1 ORDER BY created_at DESC', [req.userId])
     ).rows;
@@ -347,6 +351,102 @@ router.post('/nfc/lookup', async (req, res, next) => {
 });
 
 /**
+ * Moves the money for one approved card payment inside the caller's
+ * transaction (the caller COMMITs): card limits, compliance, balance, the
+ * merchant credit, ledger entries and the receipt. A decline is recorded
+ * and returned as { declined, status, error } — still for the caller to
+ * COMMIT so the declined attempt is kept.
+ */
+async function settleCharge(client, {
+  card, merchant, holder, holderName, amount, currency, pinVerified = false,
+  railTitle = 'Card', rail = 'Fareenn Card',
+}) {
+  const amountUsd = compliance.toUsd(amount, currency);
+  const decline = async (reason, status = 403) => {
+    await client.query(
+      `INSERT INTO nfc_card_transactions (card_id, merchant_id, amount, currency, amount_usd, status, reason)
+       VALUES ($1,$2,$3,$4,$5,'DECLINED',$6)`,
+      [card.id, merchant.id, amount, currency, amountUsd, reason],
+    );
+    await client.query('UPDATE nfc_cards SET pin_failures = 0 WHERE id = $1', [card.id]);
+    return { declined: true, status, error: reason };
+  };
+  if (amountUsd > Number(card.per_tx_limit_usd)) {
+    return decline(`Above the card limit of $${Number(card.per_tx_limit_usd).toFixed(2)} per payment.`);
+  }
+  const today = (
+    await client.query(
+      `SELECT COALESCE(SUM(amount_usd), 0) AS total FROM nfc_card_transactions
+        WHERE card_id = $1 AND status = 'COMPLETED' AND created_at > now() - interval '24 hours'`,
+      [card.id],
+    )
+  ).rows[0];
+  if (Number(today.total) + amountUsd > Number(card.daily_limit_usd)) {
+    return decline(`Above the card's daily limit of $${Number(card.daily_limit_usd).toFixed(2)}.`);
+  }
+  const limit = await compliance.checkUserLimit(client, holder.id, amountUsd, `${railTitle} payment to ${merchant.name}`);
+  if (!limit.allowed) return decline('Payment requires compliance review.');
+
+  const column = currency === 'KES' ? 'kes_balance' : 'usd_balance';
+  const payer = (
+    await client.query(`SELECT ${column} AS balance FROM users WHERE id = $1 FOR UPDATE`, [holder.id])
+  ).rows[0];
+  if (Number(payer.balance) < amount) return decline(`Insufficient ${currency} balance.`, 400);
+
+  await client.query(`UPDATE users SET ${column} = ${column} - $1 WHERE id = $2`, [amount, holder.id]);
+  // Sales land in the Business account, not the owner's wallet.
+  await accounts.creditMerchant(client, merchant.id, currency, amount);
+  const payment = (
+    await client.query(
+      `INSERT INTO merchant_payments (merchant_id, payer_id, currency, amount)
+       VALUES ($1,$2,$3,$4) RETURNING *`,
+      [merchant.id, holder.id, currency, amount],
+    )
+  ).rows[0];
+  const tx = (
+    await client.query(
+      `INSERT INTO nfc_card_transactions (card_id, merchant_id, payment_id, amount, currency, amount_usd, status)
+       VALUES ($1,$2,$3,$4,$5,$6,'COMPLETED') RETURNING id, created_at`,
+      [card.id, merchant.id, payment.id, amount, currency, amountUsd],
+    )
+  ).rows[0];
+  await client.query('UPDATE nfc_cards SET pin_failures = 0, last_used_at = now() WHERE id = $1', [card.id]);
+
+  await ledger.postWithClient(
+    client,
+    holder.id,
+    { title: `${railTitle} payment: ${merchant.name}`, rail },
+    [
+      { accountName: `Customer ${currency} wallet`, direction: 'debit', amountUsd, memo: merchant.id },
+      { accountName: 'Merchant settlement clearing', direction: 'credit', amountUsd, memo: payment.id },
+    ],
+  );
+  await ledger.postWithClient(
+    client,
+    merchant.owner_id,
+    { title: `${railTitle} sale: ${merchant.name}`, rail },
+    [
+      { accountName: 'Merchant settlement clearing', direction: 'debit', amountUsd, memo: payment.id },
+      { accountName: `Customer ${currency} wallet`, direction: 'credit', amountUsd, memo: merchant.id },
+    ],
+  );
+  const receipt = {
+    id: tx.id,
+    ref: receiptRef(tx.id),
+    paymentId: payment.id,
+    merchant: merchant.name,
+    tillNumber: merchant.till_number,
+    amount,
+    currency,
+    last4: cardLast4(card),
+    holder: holderName,
+    pinVerified,
+    at: tx.created_at,
+  };
+  return { receipt };
+}
+
+/**
  * POST /cards/nfc/charge { merchantId, uid, token, amount, currency, pin? }
  * Tap and pay: charges the cardholder's wallet and credits the merchant
  * after checking the card, its per-tap and daily limits, compliance limits
@@ -425,92 +525,188 @@ router.post('/nfc/charge', async (req, res, next) => {
       });
     }
 
-    const amountUsd = compliance.toUsd(amount, currency);
-    const decline = async (reason, status = 403) => {
-      await client.query(
-        `INSERT INTO nfc_card_transactions (card_id, merchant_id, amount, currency, amount_usd, status, reason)
-         VALUES ($1,$2,$3,$4,$5,'DECLINED',$6)`,
-        [card.id, merchant.id, amount, currency, amountUsd, reason],
-      );
-      await client.query('UPDATE nfc_cards SET pin_failures = 0 WHERE id = $1', [card.id]);
-      await client.query('COMMIT');
-      return res.status(status).json({ error: reason });
-    };
-    if (amountUsd > Number(card.per_tx_limit_usd)) {
-      return decline(`Above the card limit of $${Number(card.per_tx_limit_usd).toFixed(2)} per payment.`);
-    }
-    const today = (
-      await client.query(
-        `SELECT COALESCE(SUM(amount_usd), 0) AS total FROM nfc_card_transactions
-          WHERE card_id = $1 AND status = 'COMPLETED' AND created_at > now() - interval '24 hours'`,
-        [card.id],
-      )
-    ).rows[0];
-    if (Number(today.total) + amountUsd > Number(card.daily_limit_usd)) {
-      return decline(`Above the card's daily limit of $${Number(card.daily_limit_usd).toFixed(2)}.`);
-    }
-    const limit = await compliance.checkUserLimit(client, holder.id, amountUsd, `Card payment to ${merchant.name}`);
-    if (!limit.allowed) return decline('Payment requires compliance review.');
-
-    const column = currency === 'KES' ? 'kes_balance' : 'usd_balance';
-    const payer = (
-      await client.query(`SELECT ${column} AS balance FROM users WHERE id = $1 FOR UPDATE`, [holder.id])
-    ).rows[0];
-    if (Number(payer.balance) < amount) return decline(`Insufficient ${currency} balance.`, 400);
-
-    await client.query(`UPDATE users SET ${column} = ${column} - $1 WHERE id = $2`, [amount, holder.id]);
-    // Sales land in the Business account, not the owner's wallet.
-    await accounts.creditMerchant(client, merchant.id, currency, amount);
-    const payment = (
-      await client.query(
-        `INSERT INTO merchant_payments (merchant_id, payer_id, currency, amount)
-         VALUES ($1,$2,$3,$4) RETURNING *`,
-        [merchant.id, holder.id, currency, amount],
-      )
-    ).rows[0];
-    const tx = (
-      await client.query(
-        `INSERT INTO nfc_card_transactions (card_id, merchant_id, payment_id, amount, currency, amount_usd, status)
-         VALUES ($1,$2,$3,$4,$5,$6,'COMPLETED') RETURNING id, created_at`,
-        [card.id, merchant.id, payment.id, amount, currency, amountUsd],
-      )
-    ).rows[0];
-    await client.query('UPDATE nfc_cards SET pin_failures = 0, last_used_at = now() WHERE id = $1', [card.id]);
-
-    await ledger.postWithClient(
-      client,
-      holder.id,
-      { title: `Card payment: ${merchant.name}`, rail: 'Fareenn Card' },
-      [
-        { accountName: `Customer ${currency} wallet`, direction: 'debit', amountUsd, memo: merchant.id },
-        { accountName: 'Merchant settlement clearing', direction: 'credit', amountUsd, memo: payment.id },
-      ],
-    );
-    await ledger.postWithClient(
-      client,
-      merchant.owner_id,
-      { title: `Card sale: ${merchant.name}`, rail: 'Fareenn Card' },
-      [
-        { accountName: 'Merchant settlement clearing', direction: 'debit', amountUsd, memo: payment.id },
-        { accountName: `Customer ${currency} wallet`, direction: 'credit', amountUsd, memo: merchant.id },
-      ],
-    );
+    const result = await settleCharge(client, {
+      card, merchant, holder, holderName, amount, currency, pinVerified: Boolean(pin),
+    });
     await client.query('COMMIT');
-    const receipt = {
-      id: tx.id,
-      ref: receiptRef(tx.id),
-      paymentId: payment.id,
-      merchant: merchant.name,
-      tillNumber: merchant.till_number,
-      amount,
-      currency,
-      last4: cardLast4(card),
-      holder: holderName,
-      pinVerified: Boolean(pin),
-      at: tx.created_at,
-    };
+    if (result.declined) return res.status(result.status).json({ error: result.error });
+    const { receipt } = result;
     sendReceipts(receipt, { customerId: holder.id, merchantOwnerId: merchant.owner_id, cashierId: req.userId });
     res.status(201).json({ receipt });
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * Phone-to-phone tap to pay (works on iPhone and Android).
+ *
+ * iPhones can't act as an NFC card for another phone, so the "tap" runs
+ * over Bluetooth: the merchant's phone opens a session here and broadcasts
+ * its code; the customer's phone held against it (strongest signal) claims
+ * the code and pays instantly from the customer's virtual card. The
+ * customer having the Tap to pay screen open is their consent; the virtual
+ * card's per-payment and daily limits still apply.
+ * ------------------------------------------------------------------ */
+
+const TAP_SESSION_SECONDS = 120;
+const shortName = (u) => {
+  const first = u?.first_name || String(u?.full_name || '').split(' ')[0] || 'Customer';
+  return u?.last_name ? `${first} ${u.last_name.slice(0, 1)}.` : first;
+};
+
+function publicTapSession(row, merchantName) {
+  return {
+    id: row.id,
+    code: row.code,
+    merchant: merchantName,
+    amount: Number(row.amount),
+    currency: row.currency,
+    status: row.status,
+    expiresAt: row.expires_at,
+    receipt: row.receipt || null,
+  };
+}
+
+/** POST /cards/tap/sessions { merchantId, amount, currency } — merchant side. */
+router.post('/tap/sessions', async (req, res, next) => {
+  try {
+    const currency = cleanCurrency(req.body?.currency);
+    const amount = Math.round(Number(req.body?.amount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter an amount' });
+    const merchant = await merchantAccess(pool, req.userId, req.body?.merchantId);
+    if (!merchant || merchant.status !== 'ACTIVE') return res.status(403).json({ error: 'Merchant not active' });
+
+    // Close this cashier's older open requests so only one is ever live.
+    await pool.query(
+      `UPDATE tap_sessions SET status = 'CANCELLED' WHERE cashier_id = $1 AND status = 'WAITING'`,
+      [req.userId],
+    );
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = crypto.randomBytes(6).toString('hex').toUpperCase();
+      try {
+        const row = (
+          await pool.query(
+            `INSERT INTO tap_sessions (code, merchant_id, cashier_id, amount, currency, expires_at)
+             VALUES ($1,$2,$3,$4,$5, now() + ($6 || ' seconds')::interval) RETURNING *`,
+            [code, merchant.id, req.userId, amount, currency, String(TAP_SESSION_SECONDS)],
+          )
+        ).rows[0];
+        return res.status(201).json({ session: publicTapSession(row, merchant.name) });
+      } catch (err) {
+        if (err.code !== '23505') throw err; // code clash: try another
+      }
+    }
+    res.status(503).json({ error: 'Could not start the payment. Try again.' });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
+/** GET /cards/tap/sessions/:id — merchant polls until the customer has paid. */
+router.get('/tap/sessions/:id', async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+    let row = (await pool.query('SELECT * FROM tap_sessions WHERE id = $1', [req.params.id])).rows[0];
+    const merchant = row && (await merchantAccess(pool, req.userId, row.merchant_id));
+    if (!row || !merchant) return res.status(404).json({ error: 'Not found' });
+    if (row.status === 'WAITING' && new Date(row.expires_at) < new Date()) {
+      row = (
+        await pool.query(
+          `UPDATE tap_sessions SET status = 'EXPIRED' WHERE id = $1 AND status = 'WAITING' RETURNING *`,
+          [row.id],
+        )
+      ).rows[0] || row;
+    }
+    res.json({ session: publicTapSession(row, merchant.name) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** POST /cards/tap/sessions/:id/cancel — merchant gives up on this request. */
+router.post('/tap/sessions/:id/cancel', async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'Not found' });
+    const row = (await pool.query('SELECT * FROM tap_sessions WHERE id = $1', [req.params.id])).rows[0];
+    if (!row || !(await merchantAccess(pool, req.userId, row.merchant_id))) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    await pool.query(`UPDATE tap_sessions SET status = 'CANCELLED' WHERE id = $1 AND status = 'WAITING'`, [row.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** POST /cards/tap/pay { code } — customer side, right after the phones touch. */
+router.post('/tap/pay', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    if (!/^[0-9A-F]{12}$/.test(code)) return res.status(400).json({ error: 'Hold your phone against the merchant\'s phone again.' });
+
+    await client.query('BEGIN');
+    const session = (
+      await client.query(`SELECT * FROM tap_sessions WHERE code = $1 AND status = 'WAITING' FOR UPDATE`, [code])
+    ).rows[0];
+    if (!session) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'This payment request has ended. Ask the merchant to start again.' });
+    }
+    if (new Date(session.expires_at) < new Date()) {
+      await client.query(`UPDATE tap_sessions SET status = 'EXPIRED' WHERE id = $1`, [session.id]);
+      await client.query('COMMIT');
+      return res.status(410).json({ error: 'This payment request expired. Ask the merchant to start again.' });
+    }
+    const merchant = (await client.query('SELECT * FROM merchants WHERE id = $1', [session.merchant_id])).rows[0];
+    if (!merchant || merchant.status !== 'ACTIVE') {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'This merchant cannot take payments right now.' });
+    }
+    if (await merchantAccess(client, req.userId, merchant.id)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'You cannot pay your own business.' });
+    }
+
+    const holder = (
+      await client.query('SELECT id, full_name, first_name, last_name, status FROM users WHERE id = $1', [req.userId])
+    ).rows[0];
+    const virtual = await ensureVirtualCard(client, req.userId);
+    const card = (await client.query('SELECT * FROM nfc_cards WHERE id = $1 FOR UPDATE', [virtual.id])).rows[0];
+    if (card.status !== 'ACTIVE') {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        error: card.status === 'FROZEN'
+          ? 'Your Fareenn virtual card is frozen. Unfreeze it in Cards.'
+          : 'Your Fareenn virtual card is blocked.',
+      });
+    }
+
+    const result = await settleCharge(client, {
+      card, merchant, holder, holderName: shortName(holder),
+      amount: Number(session.amount), currency: session.currency,
+      railTitle: 'Tap', rail: 'Fareenn Tap',
+    });
+    if (result.declined) {
+      // The request stays open so the customer can top up and tap again.
+      await client.query('COMMIT');
+      return res.status(result.status).json({ error: result.error });
+    }
+    await client.query(
+      `UPDATE tap_sessions SET status = 'PAID', payer_id = $1, receipt = $2, paid_at = now() WHERE id = $3`,
+      [req.userId, JSON.stringify(result.receipt), session.id],
+    );
+    await client.query('COMMIT');
+    sendReceipts(result.receipt, {
+      customerId: req.userId, merchantOwnerId: merchant.owner_id, cashierId: session.cashier_id,
+    });
+    res.status(201).json({ receipt: result.receipt });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
     if (err.status) return res.status(err.status).json({ error: err.message });

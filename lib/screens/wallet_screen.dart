@@ -22,6 +22,7 @@ import 'profile_screen.dart';
 import 'receive_screen.dart';
 import 'send_money_screen.dart';
 import 'swap_screen.dart';
+import 'tap_to_pay_screen.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/fareenn_card.dart';
 import '../widgets/spending_insight_card.dart';
@@ -733,6 +734,7 @@ class _WalletScreenState extends State<WalletScreen> {
       (Icons.south_west_rounded, 'Receive', const ReceiveScreen()),
       (Icons.smartphone_rounded, 'Cash in', const CashInScreen()),
       (Icons.receipt_long_rounded, 'Pay bills', const BillPayScreen()),
+      (Icons.phonelink_ring_rounded, 'Tap to pay', const TapToPayScreen()),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -743,7 +745,7 @@ class _WalletScreenState extends State<WalletScreen> {
             TouchScale(
               onTap: () => Navigator.of(context).push(kashRoute(a.$3)),
               child: SizedBox(
-                width: 72,
+                width: 64,
                 child: Column(
                   children: [
                     Container(

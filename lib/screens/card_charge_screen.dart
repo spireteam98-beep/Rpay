@@ -1,15 +1,18 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/api_service.dart';
 import '../services/nfc_service.dart';
 import '../services/sound_service.dart';
+import '../services/tap_pay_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/touch_scale.dart';
 import '../widgets/kash_widgets.dart' show kashRoute;
 import 'receipt_screen.dart';
 
-enum _Stage { amount, tap, pin, charging, done }
+enum _Stage { amount, tap, phone, pin, charging, done }
 
 /// Merchant point of sale for Fareenn tap cards: enter the amount, the
 /// customer taps their card on this phone and enters their PIN, and the
@@ -39,10 +42,112 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
 
   double get _value => double.tryParse(_amount) ?? 0;
 
+  /// Open phone-to-phone session (Bluetooth), polled until it is paid.
+  String? _sessionId;
+  Timer? _poll;
+  bool _polling = false;
+
   @override
   void dispose() {
     NfcService.stop();
+    _stopPhone(cancelSession: true);
     super.dispose();
+  }
+
+  // ── Phone-to-phone tap ──────────────────────────────────────────
+
+  Future<void> _startPhone() async {
+    if (_value <= 0) return;
+    if (!TapPayService.supported) {
+      setState(() => _error = 'Phone payments need the Fareenn phone app.');
+      return;
+    }
+    setState(() {
+      _stage = _Stage.phone;
+      _error = null;
+    });
+    try {
+      final session = await ApiService.tapStartSession(
+        merchantId: widget.merchantId,
+        amount: _value,
+        currency: _currency,
+      );
+      _sessionId = session['id'] as String;
+      if (!mounted || _stage != _Stage.phone) {
+        await _stopPhone(cancelSession: true);
+        return;
+      }
+      await TapPayService.advertise(session['code'] as String);
+      if (!mounted || _stage != _Stage.phone) {
+        await _stopPhone(cancelSession: true);
+        return;
+      }
+      _poll = Timer.periodic(const Duration(milliseconds: 1500), (_) => _checkPhone());
+    } on TapPayException catch (e) {
+      await _stopPhone(cancelSession: true);
+      if (mounted) setState(() { _stage = _Stage.amount; _error = e.message; });
+    } on ApiException catch (e) {
+      await _stopPhone(cancelSession: true);
+      if (mounted) setState(() { _stage = _Stage.amount; _error = e.message; });
+    } catch (_) {
+      await _stopPhone(cancelSession: true);
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.amount;
+          _error = 'Could not start the phone payment. Try again.';
+        });
+      }
+    }
+  }
+
+  Future<void> _checkPhone() async {
+    final id = _sessionId;
+    if (id == null || _polling || _stage != _Stage.phone) return;
+    _polling = true;
+    try {
+      final s = await ApiService.tapSessionStatus(id);
+      if (!mounted || _stage != _Stage.phone) return;
+      switch (s['status']) {
+        case 'PAID':
+          await _stopPhone();
+          final receipt = (s['receipt'] as Map?)?.cast<String, dynamic>();
+          HapticFeedback.heavyImpact();
+          SoundService.paymentSuccess();
+          setState(() {
+            _receipt = receipt;
+            _holder = receipt?['holder'] as String?;
+            _stage = _Stage.done;
+          });
+        case 'EXPIRED' || 'CANCELLED':
+          await _stopPhone();
+          setState(() {
+            _stage = _Stage.amount;
+            _error = 'The payment request timed out. Start again.';
+          });
+      }
+    } on ApiException {
+      // A missed poll is retried on the next tick.
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _stopPhone({bool cancelSession = false}) async {
+    _poll?.cancel();
+    _poll = null;
+    final id = _sessionId;
+    _sessionId = null;
+    await TapPayService.stopAdvertising();
+    if (cancelSession && id != null) {
+      try {
+        await ApiService.tapCancel(id);
+      } catch (_) {}
+    }
+  }
+
+  void _cancelPhone() {
+    _stopPhone(cancelSession: true);
+    setState(() => _stage = _Stage.amount);
   }
 
   void _key(String k) {
@@ -196,6 +301,7 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
           child: switch (_stage) {
             _Stage.amount => _amountView(),
             _Stage.tap => _tapView(),
+            _Stage.phone => _phoneView(),
             _Stage.pin => _pinView(),
             _Stage.charging => _chargingView(),
             _Stage.done => _doneView(),
@@ -284,6 +390,100 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
           label: 'Tap card to pay',
           enabled: _value > 0,
           onTap: _startTap,
+        ),
+        const SizedBox(height: 10),
+        TouchScale(
+          onTap: _value > 0 ? _startPhone : null,
+          child: Container(
+            width: double.infinity,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: BybitPalette.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: BybitPalette.accent.withAlpha(120)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.phonelink_ring_rounded,
+                  color: _value > 0 ? Colors.white : BybitPalette.muted,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Tap phone to pay',
+                  style: TextStyle(
+                    color: _value > 0 ? Colors.white : BybitPalette.muted,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _phoneView() {
+    return Column(
+      children: [
+        const Spacer(),
+        Text(
+          _money,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 40,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 30),
+        Container(
+          width: 200,
+          height: 200,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: BybitPalette.accent.withAlpha(30),
+            border: Border.all(color: BybitPalette.accent, width: 2),
+          ),
+          child: const Icon(
+            Icons.phonelink_ring_rounded,
+            color: Colors.white,
+            size: 90,
+          ),
+        ),
+        const SizedBox(height: 30),
+        const Text(
+          'Waiting for the customer',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Customer: open Fareenn → Tap to pay and hold\nyour phone against this one.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: BybitPalette.muted, fontSize: 14.5, height: 1.4),
+        ),
+        const Spacer(),
+        TouchScale(
+          onTap: _cancelPhone,
+          child: const Padding(
+            padding: EdgeInsets.all(14),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ),
       ],
     );

@@ -900,6 +900,40 @@ async function migrate() {
       created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_account_transfers_ref ON account_transfers(account_ref, created_at DESC);
+
+    -- Phone-to-phone "tap to pay": the merchant's phone opens a session and
+    -- broadcasts its code over Bluetooth; the customer's phone that touches
+    -- it claims the code and pays from its virtual card.
+    CREATE TABLE IF NOT EXISTS tap_sessions (
+      id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      code         TEXT NOT NULL,
+      merchant_id  UUID NOT NULL REFERENCES merchants(id),
+      cashier_id   UUID NOT NULL REFERENCES users(id),
+      amount       NUMERIC(18,2) NOT NULL CHECK (amount > 0),
+      currency     TEXT NOT NULL CHECK (currency IN ('USD','KES')),
+      status       TEXT NOT NULL DEFAULT 'WAITING'
+                   CHECK (status IN ('WAITING','PAID','CANCELLED','EXPIRED')),
+      payer_id     UUID REFERENCES users(id),
+      receipt      JSONB,
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+      expires_at   TIMESTAMPTZ NOT NULL,
+      paid_at      TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tap_sessions_waiting_code
+      ON tap_sessions(code) WHERE status = 'WAITING';
+  `);
+
+  // Every user has a default virtual Fareenn card tied to their wallet —
+  // their phone acts as that card for tap-to-pay. Backfills anyone missing
+  // one (new users get theirs from services/cards.ensureVirtualCard).
+  await pool.query(`
+    INSERT INTO nfc_cards (uid, token, user_id, label, chip_type)
+    SELECT 'F0' || upper(substr(md5(random()::text || u.id::text), 1, 12)),
+           md5(random()::text || u.id::text) || md5(u.id::text || random()::text),
+           u.id, 'Fareenn virtual card', 'VIRTUAL'
+      FROM users u
+     WHERE NOT EXISTS (
+       SELECT 1 FROM nfc_cards c WHERE c.user_id = u.id AND c.chip_type = 'VIRTUAL')
   `);
 
   // Sole super-admin: keep this the only account with role='admin'. Runs

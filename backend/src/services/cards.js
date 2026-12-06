@@ -28,7 +28,11 @@ async function issueCardToUser(client, { uid, userId, issuedBy, label = 'Fareenn
     };
   }
   const count = (
-    await client.query(`SELECT COUNT(*)::int AS n FROM nfc_cards WHERE user_id = $1 AND status <> 'BLOCKED'`, [userId])
+    await client.query(
+      `SELECT COUNT(*)::int AS n FROM nfc_cards
+        WHERE user_id = $1 AND status <> 'BLOCKED' AND chip_type IS DISTINCT FROM 'VIRTUAL'`,
+      [userId],
+    )
   ).rows[0].n;
   if (count >= MAX_CARDS_PER_USER) {
     return { error: [400, `This customer already has ${MAX_CARDS_PER_USER} cards. Block an old card first.`] };
@@ -44,4 +48,27 @@ async function issueCardToUser(client, { uid, userId, issuedBy, label = 'Fareenn
   return { card };
 }
 
-module.exports = { cleanUid, issueCardToUser, MAX_CARDS_PER_USER };
+/**
+ * The user's default virtual card (their phone acts as it for tap-to-pay),
+ * created on first need. Not counted towards MAX_CARDS_PER_USER.
+ */
+async function ensureVirtualCard(client, userId) {
+  const existing = (
+    await client.query(
+      `SELECT * FROM nfc_cards WHERE user_id = $1 AND chip_type = 'VIRTUAL' AND status <> 'BLOCKED'
+        ORDER BY created_at LIMIT 1`,
+      [userId],
+    )
+  ).rows[0];
+  if (existing) return existing;
+  return (
+    await client.query(
+      `INSERT INTO nfc_cards (uid, token, user_id, label, chip_type)
+       VALUES ($1,$2,$3,'Fareenn virtual card','VIRTUAL') RETURNING *`,
+      [`F0${crypto.randomBytes(6).toString('hex').toUpperCase()}`,
+        crypto.randomBytes(16).toString('base64url'), userId],
+    )
+  ).rows[0];
+}
+
+module.exports = { cleanUid, issueCardToUser, ensureVirtualCard, MAX_CARDS_PER_USER };
