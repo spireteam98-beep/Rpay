@@ -9,6 +9,7 @@ import '../widgets/kash_widgets.dart';
 import '../widgets/payment_method_form.dart';
 import '../widgets/touch_scale.dart';
 import 'buy_usd_screen.dart';
+import '../constants/features.dart';
 import 'p2p_buy_screen.dart';
 
 enum _CashInStep { method, amount, process }
@@ -226,9 +227,9 @@ class _CashInScreenState extends State<CashInScreen> {
 
   PreferredSizeWidget _buildAppBar() {
     final titles = {
-      _CashInStep.method: 'Cash in',
+      _CashInStep.method: 'Top up',
       _CashInStep.amount: 'Enter amount',
-      _CashInStep.process: 'Cash in',
+      _CashInStep.process: 'Top up',
     };
     return BybitSubHeader(
       titles[_step]!,
@@ -304,6 +305,8 @@ class _MethodListStep extends StatelessWidget {
             onTap: () => onSelect(g.$1),
           ),
         ),
+        // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+        if (cryptoFeaturesEnabled)
         _MethodTile(
           icon: Icons.people_alt_rounded,
           title: 'P2P Trading',

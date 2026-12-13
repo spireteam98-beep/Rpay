@@ -232,73 +232,86 @@ class BybitSubHeader extends StatelessWidget implements PreferredSizeWidget {
   const BybitSubHeader(this.title, {super.key, this.trailing, this.onBack});
 
   @override
-  Size get preferredSize => const Size.fromHeight(122);
+  Size get preferredSize => const Size.fromHeight(124);
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            children: [
-              TouchScale(
-                onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: const BoxDecoration(
-                    color: BybitPalette.surface2,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  label: 'Back',
+                  child: TouchScale(
+                    onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                    // 44x44 tap area (Apple's minimum) around the 42pt circle.
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      color: Colors.transparent,
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: const BoxDecoration(
+                          color: BybitPalette.surface2,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Theme.of(context).platform == TargetPlatform.iOS
+                              ? Icons.arrow_back_ios_new_rounded
+                              : Icons.adaptive.arrow_back,
+                          color: Colors.white,
+                          size: Theme.of(context).platform == TargetPlatform.iOS
+                              ? 20
+                              : 24,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
-                child: Center(
-                  child:
-                      trailing ??
-                      const CircleAvatar(
-                        radius: 20,
-                        backgroundColor: BybitPalette.surface2,
-                        child: Icon(
-                          Icons.more_horiz_rounded,
-                          color: Colors.white,
-                        ),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                // Same width as the back button so the title stays centred.
+                // (The old default "•••" circle had no action.)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  child: Center(child: trailing ?? const SizedBox.shrink()),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(
-          height: 72,
-          width: double.infinity,
-          child: ClipPath(
-            clipper: BybitWaveClipper(),
-            child: ColoredBox(color: BybitPalette.accent),
+          const SizedBox(
+            height: 72,
+            width: double.infinity,
+            child: ClipPath(
+              clipper: BybitWaveClipper(),
+              child: ColoredBox(color: BybitPalette.accent),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

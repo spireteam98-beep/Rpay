@@ -199,6 +199,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _error;
   bool _sending = false;
   bool _loaded = false;
+  bool _blocked = false;
   StreamSubscription<Map<String, dynamic>>? _live;
 
   @override
@@ -229,6 +230,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _otherId = w?['id'] as String? ?? _otherId;
         _otherName = w?['fullName'] as String? ?? _otherName;
         _messages = (body['messages'] as List? ?? const []).cast<Map<String, dynamic>>();
+        _blocked = body['blockedByMe'] == true;
         _loaded = true;
         _error = null;
       });
@@ -265,7 +267,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: BybitPalette.bg,
-      appBar: BybitSubHeader(_otherName ?? 'Chat'),
+      appBar: BybitSubHeader(
+        _otherName ?? 'Chat',
+        trailing: _otherId == null ? null : _safetyMenu(),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -284,7 +289,21 @@ class _ChatScreenState extends State<ChatScreen> {
                           itemBuilder: (_, i) => _bubble(_messages[i]),
                         ),
             ),
-            if (_otherId != null || _error == null)
+            if (_blocked)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                child: Column(
+                  children: [
+                    const Text(
+                      "You blocked this person. You won't get messages from each other.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: BybitPalette.muted, fontSize: 13),
+                    ),
+                    TextButton(onPressed: _unblock, child: const Text('Unblock')),
+                  ],
+                ),
+              )
+            else if (_otherId != null || _error == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                 child: Row(
@@ -323,8 +342,184 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+
+  // ── Report & block (App Store guideline 1.2) ──
+
+  Widget _safetyMenu() {
+    return PopupMenuButton<String>(
+      tooltip: 'More',
+      color: BybitPalette.surface,
+      icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
+      onSelected: (v) {
+        if (v == 'report') _report();
+        if (v == 'block') _confirmBlock();
+        if (v == 'unblock') _unblock();
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: 'report',
+          child: Text('Report', style: TextStyle(color: Colors.white)),
+        ),
+        PopupMenuItem(
+          value: _blocked ? 'unblock' : 'block',
+          child: Text(
+            _blocked ? 'Unblock' : 'Block',
+            style: const TextStyle(color: Color(0xFFFF5A5A)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _toast(String m) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _confirmBlock() async {
+    final name = _otherName ?? 'this person';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: BybitPalette.surface,
+        title: Text('Block $name?', style: const TextStyle(color: Colors.white)),
+        content: const Text(
+          "You won't be able to message each other. You can unblock them later from this chat.",
+          style: TextStyle(color: BybitPalette.muted),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Block', style: TextStyle(color: Color(0xFFFF5A5A))),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || _otherId == null) return;
+    try {
+      await ApiService.blockUser(_otherId!);
+      if (!mounted) return;
+      setState(() => _blocked = true);
+      _toast('$name is blocked');
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message);
+    }
+  }
+
+  Future<void> _unblock() async {
+    if (_otherId == null) return;
+    try {
+      await ApiService.unblockUser(_otherId!);
+      if (!mounted) return;
+      setState(() => _blocked = false);
+      _toast('Unblocked');
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message);
+    }
+  }
+
+  Future<void> _report({String? messageId}) async {
+    if (_otherId == null) return;
+    const reasons = {
+      'spam': 'Spam',
+      'scam': 'Scam or fraud',
+      'harassment': 'Harassment or threats',
+      'inappropriate': 'Inappropriate content',
+      'other': 'Something else',
+    };
+    String reason = 'scam';
+    bool alsoBlock = true;
+    final details = TextEditingController();
+    final send = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BybitPalette.surface,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  messageId == null ? 'Report ${_otherName ?? 'user'}' : 'Report message',
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Fareenn support reviews every report within 24 hours. The other person is not told who reported them.',
+                  style: TextStyle(color: BybitPalette.muted, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                for (final e in reasons.entries)
+                  RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: BybitPalette.accent,
+                    value: e.key,
+                    groupValue: reason,
+                    onChanged: (v) => set(() => reason = v!),
+                    title: Text(e.value, style: const TextStyle(color: Colors.white)),
+                  ),
+                TextField(
+                  controller: details,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(
+                    hintText: 'Add details (optional)',
+                    hintStyle: TextStyle(color: BybitPalette.muted),
+                  ),
+                ),
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: BybitPalette.accent,
+                  value: alsoBlock,
+                  onChanged: (v) => set(() => alsoBlock = v ?? false),
+                  title: const Text('Also block this person', style: TextStyle(color: Colors.white)),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: BybitPalette.accent),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Send report'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (send != true) return;
+    try {
+      await ApiService.reportUser(_otherId!, reason: reason, details: details.text, block: alsoBlock);
+      if (!mounted) return;
+      if (alsoBlock) setState(() => _blocked = true);
+      _toast(alsoBlock ? 'Reported and blocked. Thank you.' : 'Report sent. Thank you.');
+    } on ApiException catch (e) {
+      if (mounted) _toast(e.message);
+    }
+  }
+
   Widget _bubble(Map<String, dynamic> m) {
     final mine = m['from_me'] == true;
+    if (!mine) {
+      return GestureDetector(
+        onLongPress: () => _report(messageId: m['id'] as String?),
+        child: _bubbleBody(m, mine),
+      );
+    }
+    return _bubbleBody(m, mine);
+  }
+
+  Widget _bubbleBody(Map<String, dynamic> m, bool mine) {
     final at = DateTime.tryParse(m['created_at'] as String? ?? '')?.toLocal();
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,

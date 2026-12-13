@@ -62,7 +62,7 @@ services:
       - key: PAYMENT_SANDBOX
         value: "false"
       - key: APP_PAYMENT_RETURN_URL
-        value: https://wayaki.com/payment-return
+        value: https://www.fareenn.com/app/
       - key: NEXT_PUBLIC_PAYMENT_BACKEND_URL
         value: https://kashflip-api.onrender.com
       - key: NEXT_PUBLIC_WAAFI_BACKEND_URL

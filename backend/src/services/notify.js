@@ -2,6 +2,7 @@ const config = require('../config');
 const { pool } = require('../db');
 const email = require('./email');
 const realtime = require('./realtime');
+const push = require('./push');
 
 /** Best-effort Telegram push via the bot API — never throws. Requires the
  * user to have opened the bot/Mini App at least once (their telegram_id
@@ -46,6 +47,8 @@ async function notifyUser(userId, { title, body, kind = 'general', data = null }
   } catch (_) {
     // ignore — see docstring
   }
+  // Phone push (iPhone/Android) with the app-icon badge count.
+  push.sendPush(userId, { title, body, kind, data });
   try {
     const user = (
       await pool.query(

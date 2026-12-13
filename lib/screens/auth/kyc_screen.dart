@@ -5,6 +5,7 @@ import '../../state/kash_app_state.dart';
 import '../../widgets/bybit_wallet_ui.dart';
 import '../../widgets/kash_widgets.dart';
 import '../../widgets/touch_scale.dart';
+import '../../constants/features.dart';
 import '../main_navigation.dart';
 
 /// Step 4: tiered KYC — verify identity to unlock full limits.
@@ -42,9 +43,11 @@ class _KycScreenState extends State<KycScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Verification keeps your money safe and unlocks full limits for crypto, remittance and bank transfers.',
-                style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
+              Text(
+                cryptoFeaturesEnabled
+                    ? 'Verification keeps your money safe and unlocks full limits for crypto, remittance and bank transfers.'
+                    : 'Verification keeps your money safe and unlocks full limits for transfers and payments.',
+                style: const TextStyle(color: BybitPalette.muted2, fontSize: 14),
               ),
               const SizedBox(height: 24),
               _kycStep(
@@ -169,10 +172,12 @@ class _KycScreenState extends State<KycScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Crypto wallet · Mobile money wallet · Virtual bank account',
+                  Text(
+                    cryptoFeaturesEnabled
+                        ? 'Crypto wallet · Mobile money wallet · Virtual bank account'
+                        : 'Fareenn wallet · Transfers · Merchant payments',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: BybitPalette.muted2, fontSize: 13),
+                    style: const TextStyle(color: BybitPalette.muted2, fontSize: 13),
                   ),
                   const SizedBox(height: 22),
                   BybitPrimaryButton(

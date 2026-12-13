@@ -728,7 +728,6 @@ class KashAppState extends ChangeNotifier {
                       ? LedgerDirection.debit
                       : LedgerDirection.credit,
               amountUsd:
-                  (value['amount_usd'] as num?)?.toDouble() ??
                   double.tryParse(value['amount_usd']?.toString() ?? '') ??
                   0,
               accountName: accountName,

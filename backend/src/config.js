@@ -69,12 +69,12 @@ const config = {
   emailProvider: (process.env.EMAIL_PROVIDER || 'resend').trim(),
   resendApiUrl: (process.env.RESEND_API_URL || 'https://api.resend.com/emails').trim(),
   resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
-  emailFrom: (process.env.EMAIL_FROM || 'Wayaki <noreply@royallpay.com>').trim(),
+  emailFrom: (process.env.EMAIL_FROM || 'Fareenn <noreply@royallpay.com>').trim(),
   emailOtpTtlMinutes: Number(process.env.EMAIL_OTP_TTL_MINUTES || '10'),
   paymentSandbox: (process.env.PAYMENT_SANDBOX || 'false').toLowerCase() === 'true',
   appPaymentReturnUrl: (
     process.env.APP_PAYMENT_RETURN_URL ||
-    'https://wayaki.com/payment-success'
+    'https://www.fareenn.com/app/'
   ).trim(),
   stripeSecretKey: (process.env.STRIPE_SECRET_KEY || '').trim(),
   paystackSecretKey: (process.env.PAYSTACK_SECRET_KEY || '').trim(),
@@ -150,9 +150,9 @@ const config = {
 
   // TESTING MODE: approve every new customer's KYC automatically (and let
   // them skip the identity step) so testers get straight into the app
-  // without an admin. ON unless AUTO_APPROVE_KYC=false — set that on
-  // Railway to bring back manual admin review before a public launch.
-  autoApproveKyc: (process.env.AUTO_APPROVE_KYC || 'true').trim().toLowerCase() !== 'false',
+  // without an admin. OFF unless AUTO_APPROVE_KYC=true — production keeps
+  // manual admin review; only set it on a test deployment.
+  autoApproveKyc: (process.env.AUTO_APPROVE_KYC || 'false').trim().toLowerCase() === 'true',
 
   // Force-update gate (GET /app/version) — the app refuses to proceed past
   // its splash screen when its own build number is below

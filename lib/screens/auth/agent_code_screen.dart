@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../constants/features.dart';
 
 import '../../services/api_service.dart';
 import 'auth_flow.dart';
@@ -139,9 +140,11 @@ class _AgentCodeScreenState extends State<AgentCodeScreen> {
               },
             ),
           const SizedBox(height: 14),
-          const FzTip(
+          FzTip(
             Icons.storefront_outlined,
-            'Agents provide cash deposits, withdrawals and card collection. The code is displayed at their outlet.',
+            cardFeaturesEnabled
+                ? 'Agents provide cash deposits, withdrawals and card collection. The code is displayed at their outlet.'
+                : 'Agents provide cash deposits and withdrawals. The code is displayed at their outlet.',
           ),
         ],
       ),

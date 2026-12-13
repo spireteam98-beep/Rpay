@@ -93,7 +93,7 @@ class _TrendingDataScreenState extends State<TrendingDataScreen> {
                 color: Colors.black.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              child: Icon(Icons.adaptive.arrow_back, color: Colors.white),
             ),
           ),
           const Text(

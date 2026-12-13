@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/auth/welcome_screen.dart';
+import 'screens/auth/login_screen.dart';
 import 'screens/auth/unlock_screen.dart';
 import 'screens/auth/email_verify_screen.dart';
 import 'screens/main_navigation.dart';
@@ -136,8 +137,9 @@ final appRouter = GoRouter(
       pageBuilder: (context, state) => buildKashTransition(
         context: context,
         state: state,
-        // The configured identity provider covers both login and signup.
-        child: const WelcomeScreen(),
+        // Email + password sign-in (with an email-code fallback). Linked
+        // from the welcome screen; used by App Review's demo accounts.
+        child: const LoginScreen(),
       ),
     ),
     GoRoute(

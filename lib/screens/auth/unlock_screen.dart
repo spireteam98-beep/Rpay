@@ -11,6 +11,7 @@ import '../../widgets/bybit_wallet_ui.dart';
 import '../../widgets/pin_keypad.dart';
 import '../../widgets/touch_scale.dart';
 import 'auth_ui.dart';
+import '../../services/push_service.dart';
 import '../../widgets/brand_logo.dart';
 
 /// Shown on app launch when biometric unlock is on. Prompts Face ID /
@@ -103,6 +104,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
   }
 
   Future<void> _signOut() async {
+    await PushService.stop(); // while the session can still unregister the device
     await ApiService.logout();
     await ApiService.clearSession();
     await AuthService.signOut();

@@ -9,6 +9,7 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart' show kashRoute;
 import '../widgets/touch_scale.dart';
 import 'receipt_screen.dart';
+import '../constants/features.dart';
 import 'messages_screen.dart';
 
 /// Opens one notification: a payment receipt shows the e-receipt, anything
@@ -18,7 +19,8 @@ void openNotification(BuildContext context, Map<String, dynamic> n) {
   final receiptId = data is Map ? data['receiptId'] as String? : null;
   // A message (incl. a reviewer asking for KYC changes) opens the chat so
   // the user can reply straight away.
-  final chatWith = data is Map && n['kind'] == 'message' ? data['userId'] as String? : null;
+  // HIDDEN FOR NOW (chat) - to bring back, build with --dart-define=CHAT_FEATURES=true
+  final chatWith = chatFeaturesEnabled && data is Map && n['kind'] == 'message' ? data['userId'] as String? : null;
   Navigator.of(context).push(kashRoute(
     receiptId != null
         ? ReceiptScreen(receiptId: receiptId)

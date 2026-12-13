@@ -36,6 +36,15 @@ async function findTarget(db, who) {
   return row && row.status !== 'SUSPENDED' ? row : null;
 }
 
+async function isBlockedEitherWay(db, a, b) {
+  const r = await db.query(
+    `SELECT 1 FROM user_blocks
+      WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1) LIMIT 1`,
+    [a, b],
+  );
+  return r.rowCount > 0;
+}
+
 function trimBody(value, max) {
   const body = String(value || '').trim();
   return body && body.length <= max ? body : null;
@@ -214,6 +223,7 @@ router.get('/conversations', async (req, res, next) => {
                 WHERE x.other_id = l.other_id AND x.recipient_id = $1 AND x.read_at IS NULL) AS unread,
               ${PROFILE_COLUMNS}
          FROM latest l JOIN users u ON u.id = l.other_id
+        WHERE NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1 AND b.blocked_id = l.other_id)
         ORDER BY l.created_at DESC
         LIMIT 200`,
       [req.userId],
@@ -250,7 +260,10 @@ router.get('/messages/:who', async (req, res, next) => {
         WHERE sender_id = $1 AND recipient_id = $2 AND read_at IS NULL`,
       [target.id, req.userId],
     );
-    res.json({ with: { id: target.id, fullName: target.full_name }, messages: rows.rows.reverse() });
+    const blockedByMe = (
+      await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [req.userId, target.id])
+    ).rowCount > 0;
+    res.json({ with: { id: target.id, fullName: target.full_name }, blockedByMe, messages: rows.rows.reverse() });
   } catch (err) {
     next(err);
   }
@@ -266,6 +279,9 @@ router.post('/messages', async (req, res, next) => {
       return res.status(404).json({ error: 'No Fareenn user found with that email, phone, @username or Fareenn ID' });
     }
     if (target.id === req.userId) return res.status(400).json({ error: "You can't message yourself" });
+    if (await isBlockedEitherWay(pool, req.userId, target.id)) {
+      return res.status(403).json({ error: "You can't message this person.", code: 'BLOCKED' });
+    }
     const message = (
       await pool.query(
         `INSERT INTO direct_messages (sender_id, recipient_id, body) VALUES ($1,$2,$3)
@@ -281,6 +297,132 @@ router.post('/messages', async (req, res, next) => {
       data: { userId: req.userId },
     });
     res.status(201).json({ message, to: { id: target.id, fullName: target.full_name } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Block & report (user safety) ──────────────────────────────────────────
+
+/** POST /social/block/:who — stop all messages between me and them. */
+router.post('/block/:who', async (req, res, next) => {
+  try {
+    const target = await findTarget(pool, req.params.who);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.id === req.userId) return res.status(400).json({ error: "You can't block yourself" });
+    await pool.query(
+      `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+      [req.userId, target.id],
+    );
+    res.json({ ok: true, blocked: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** DELETE /social/block/:who — unblock. */
+router.delete('/block/:who', async (req, res, next) => {
+  try {
+    const target = await findTarget(pool, req.params.who);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    await pool.query('DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [req.userId, target.id]);
+    res.json({ ok: true, blocked: false });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const REPORT_REASONS = ['spam', 'scam', 'harassment', 'inappropriate', 'other'];
+
+/**
+ * POST /social/report { who, reason, details?, messageId?, block? } — saves
+ * the report and opens a support ticket (with the last messages attached)
+ * so staff can review it in the Admin Portal and act within 24 hours.
+ */
+router.post('/report', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const target = await findTarget(pool, req.body?.who);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.id === req.userId) return res.status(400).json({ error: "You can't report yourself" });
+    const reason = REPORT_REASONS.includes(req.body?.reason) ? req.body.reason : 'other';
+    const details = trimBody(req.body?.details, 1000);
+    const messageId = UUID_RE.test(String(req.body?.messageId || '')) ? req.body.messageId : null;
+
+    const recent = (
+      await pool.query(
+        `SELECT sender_id = $1 AS from_reporter, body, created_at FROM direct_messages
+          WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
+          ORDER BY created_at DESC LIMIT 10`,
+        [req.userId, target.id],
+      )
+    ).rows.reverse();
+    const transcript = recent
+      .map((m) => `${m.from_reporter ? 'Reporter' : 'Reported user'}: ${m.body}`)
+      .join('\n');
+
+    await client.query('BEGIN');
+    const ticket = (
+      await client.query(
+        `INSERT INTO support_tickets (user_id, kind, category, subject) VALUES ($1,'issue','fraud',$2) RETURNING id`,
+        [req.userId, `User report (${reason}): ${target.full_name || target.id}`],
+      )
+    ).rows[0];
+    await client.query(
+      `INSERT INTO support_ticket_messages (ticket_id, sender_id, from_staff, body) VALUES ($1,$2,FALSE,$3)`,
+      [
+        ticket.id,
+        req.userId,
+        `Reported user id: ${target.id}\nReason: ${reason}\n${details ? `Details: ${details}\n` : ''}` +
+          (transcript ? `\nRecent messages:\n${transcript}` : ''),
+      ],
+    );
+    await client.query(
+      `INSERT INTO user_reports (reporter_id, reported_id, message_id, reason, details, ticket_id)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [req.userId, target.id, messageId, reason, details, ticket.id],
+    );
+    if (req.body?.block === true) {
+      await client.query(
+        `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+        [req.userId, target.id],
+      );
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ ok: true, ticketId: ticket.id, blocked: req.body?.block === true });
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+// ── Push notification device tokens ───────────────────────────────────────
+
+/** POST /social/push-token { token, platform } — register this device. */
+router.post('/push-token', async (req, res, next) => {
+  try {
+    const token = trimBody(req.body?.token, 4096);
+    if (!token) return res.status(400).json({ error: 'token required' });
+    const platform = ['ios', 'android', 'web'].includes(req.body?.platform) ? req.body.platform : 'unknown';
+    await pool.query(
+      `INSERT INTO push_tokens (token, user_id, platform, updated_at) VALUES ($1,$2,$3,now())
+       ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, updated_at = now()`,
+      [token, req.userId, platform],
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** DELETE /social/push-token { token } — on sign-out. */
+router.delete('/push-token', async (req, res, next) => {
+  try {
+    const token = String(req.body?.token || '');
+    await pool.query('DELETE FROM push_tokens WHERE token = $1 AND user_id = $2', [token, req.userId]);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

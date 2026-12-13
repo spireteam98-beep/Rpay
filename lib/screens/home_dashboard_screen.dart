@@ -14,6 +14,7 @@ import 'ledger_screen.dart';
 import 'merchant_screen.dart';
 import 'p2p_buy_screen.dart';
 import 'profile_screen.dart';
+import '../constants/features.dart';
 import 'swap_screen.dart';
 
 class HomeDashboardScreen extends StatelessWidget {
@@ -45,11 +46,15 @@ class HomeDashboardScreen extends StatelessWidget {
               const SizedBox(height: 22),
               _actionGrid(context, isAdmin: appState.isAdmin),
               const SizedBox(height: 24),
-              _homeHero(appState),
-              const SizedBox(height: 14),
-              _widgetStrip(),
-              const SizedBox(height: 14),
-              _marketPanel(context),
+              // HIDDEN FOR NOW (placeholder, no action yet) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+              if (cryptoFeaturesEnabled) _homeHero(appState),
+              // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+              if (cryptoFeaturesEnabled) ...[
+                const SizedBox(height: 14),
+                _widgetStrip(),
+                const SizedBox(height: 14),
+                _marketPanel(context),
+              ],
             ],
           ),
         ),
@@ -79,6 +84,20 @@ class HomeDashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
+        if (!cryptoFeaturesEnabled)
+          const Expanded(
+            child: Text(
+              'Hub',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        // HIDDEN FOR NOW (placeholder, no action yet) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+        if (cryptoFeaturesEnabled) ...[
+        const SizedBox(width: 10),
         Expanded(
           child: Container(
             height: 34,
@@ -87,16 +106,16 @@ class HomeDashboardScreen extends StatelessWidget {
               color: const Color(0xFF242426),
               borderRadius: BorderRadius.circular(100),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.search_rounded, color: Color(0xFF6E6E73), size: 18),
-                SizedBox(width: 6),
+                const Icon(Icons.search_rounded, color: Color(0xFF6E6E73), size: 18),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'HYPE/USDT',
+                    cryptoFeaturesEnabled ? 'HYPE/USDT' : 'Search Fareenn',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Color(0xFF6E6E73),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -144,6 +163,7 @@ class HomeDashboardScreen extends StatelessWidget {
             ),
           ],
         ),
+        ],
       ],
     );
   }
@@ -246,7 +266,7 @@ class HomeDashboardScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: const Text(
-                    'Deposit',
+                    'Top up',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 13,
@@ -264,10 +284,12 @@ class HomeDashboardScreen extends StatelessWidget {
 
   Widget _actionGrid(BuildContext context, {required bool isAdmin}) {
     final actions = [
-      _DashAction(Icons.bolt_rounded, 'P2P SuperDeal', const BuyScreen()),
+      // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+      if (cryptoFeaturesEnabled)
+        _DashAction(Icons.bolt_rounded, 'P2P SuperDeal', const BuyScreen()),
       _DashAction(
         Icons.account_balance_wallet_outlined,
-        'Deposit',
+        'Top up',
         const CashInScreen(),
       ),
       _DashAction(
@@ -281,7 +303,11 @@ class HomeDashboardScreen extends StatelessWidget {
         'Pay Bills',
         const BillPayScreen(),
       ),
-      _DashAction(Icons.sync_rounded, 'Convert', const SwapScreen()),
+      // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+      if (cryptoFeaturesEnabled)
+        _DashAction(Icons.sync_rounded, 'Convert', const SwapScreen()),
+      // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+      if (cryptoFeaturesEnabled)
       _DashAction(
         Icons.handshake_outlined,
         'P2P Trading',
@@ -309,7 +335,7 @@ class HomeDashboardScreen extends StatelessWidget {
         crossAxisCount: 4,
         mainAxisSpacing: 18,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.82,
+        childAspectRatio: 1.15,
       ),
       itemBuilder: (context, index) {
         final action = actions[index];

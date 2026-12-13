@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import '../constants/brand.dart';
 import '../models/cryptocurrency.dart';
 import '../services/api_service.dart';
 import '../widgets/crypto_list_item.dart';
@@ -100,9 +101,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 Icons.card_giftcard_rounded,
                 onTap:
                     () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Rewards are coming soon'),
-                      ),
+                      const SnackBar(content: Text('Rewards are coming soon')),
                     ),
               ),
               const SizedBox(width: 10),
@@ -118,9 +117,7 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Future<void> _openSupport() async {
-    final uri = Uri.parse(
-      kIsWeb ? '/support.html' : 'https://wayaki.com/support',
-    );
+    final uri = Uri.parse(kIsWeb ? '/support' : '$kBrandWebsiteUrl/support');
     await launchUrl(uri, webOnlyWindowName: '_blank');
   }
 

@@ -373,17 +373,20 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             nextEnabled: _answered,
           ),
           const SizedBox(height: 6),
-          TextButton(
-            onPressed: _skipping ? null : _skip,
-            child: Text(
-              _skipping ? 'Skipping…' : 'Skip for now',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+          // Testing builds only (--dart-define=KYC_SKIP=true, paired with the
+          // backend's AUTO_APPROVE_KYC=true). Release builds never show it.
+          if (const bool.fromEnvironment('KYC_SKIP'))
+            TextButton(
+              onPressed: _skipping ? null : _skip,
+              child: Text(
+                _skipping ? 'Skipping…' : 'Skip for now',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
         ],
       ),
       child: Column(

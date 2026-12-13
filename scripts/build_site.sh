@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the full wayaki.com site: the marketing landing page at "/" and the
+# Builds the full fareenn.com site: the marketing landing page at "/" and the
 # Flutter app at "/app". Run from the repo root (or anywhere — it cd's itself).
 #
 # Output: build/web/  (index.html + landing assets at the root, the compiled

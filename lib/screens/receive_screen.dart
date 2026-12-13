@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../services/api_service.dart';
 import '../state/kash_app_state.dart';
 import '../widgets/bybit_wallet_ui.dart';
+import '../constants/features.dart';
 import '../widgets/touch_scale.dart';
 
 /// Real custody deposit address + QR code — the counterpart to Buy/Cash-in.
@@ -43,6 +44,8 @@ class ReceiveScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               _walletIdCard(context, appState.walletId, appState.walletIdType),
+              // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+              if (cryptoFeaturesEnabled) ...[
               const SizedBox(height: 32),
               const Text(
                 'Your deposit address',
@@ -92,6 +95,7 @@ class ReceiveScreen extends StatelessWidget {
                   return _addressContent(context, address, network);
                 },
               ),
+              ],
             ],
           ),
         ),

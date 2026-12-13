@@ -993,7 +993,7 @@ router.post('/p2p-transfers/:id/reverse', async (req, res, next) => {
     await ledger.postWithClient(
       client,
       transfer.sender_user_id,
-      { title: `Reversal: refund from ${transfer.recipient_name}`, rail: 'Wayaki P2P reversal' },
+      { title: `Reversal: refund from ${transfer.recipient_name}`, rail: 'Fareenn P2P reversal' },
       [
         { accountName: 'Wayaki transfer clearing', direction: 'debit', amountUsd, memo: `Reversal of ${transfer.id}` },
         { accountName: `Customer ${transfer.currency} wallet`, direction: 'credit', amountUsd, memo: reason },
@@ -1002,7 +1002,7 @@ router.post('/p2p-transfers/:id/reverse', async (req, res, next) => {
     await ledger.postWithClient(
       client,
       transfer.recipient_user_id,
-      { title: 'Reversal: transfer clawed back', rail: 'Wayaki P2P reversal' },
+      { title: 'Reversal: transfer clawed back', rail: 'Fareenn P2P reversal' },
       [
         { accountName: `Customer ${transfer.currency} wallet`, direction: 'debit', amountUsd, memo: reason },
         { accountName: 'Wayaki transfer clearing', direction: 'credit', amountUsd, memo: `Reversal of ${transfer.id}` },

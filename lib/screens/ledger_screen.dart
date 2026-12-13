@@ -93,7 +93,7 @@ class LedgerScreen extends StatelessWidget {
           ),
           SizedBox(height: 6),
           Text(
-            'Cash in, send, receive, or trade to see activity here.',
+            'Top up, send or receive to see activity here.',
             textAlign: TextAlign.center,
             style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
           ),

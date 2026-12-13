@@ -75,7 +75,7 @@ router.post('/webhooks/paystack', async (req, res, next) => {
       });
       notify.notifyUser(topUp.user_id, {
         title: 'Deposit received',
-        body: `${topUp.amount} ${topUp.currency} was added to your Wayaki wallet.`,
+        body: `${topUp.amount} ${topUp.currency} was added to your Fareenn wallet.`,
       });
       return res.sendStatus(200);
     }
@@ -480,7 +480,7 @@ router.post('/topups', async (req, res, next) => {
             invoiceId: requestId,
             amount: String(amount),
             currency,
-            description: `Wayaki ${currency} wallet top-up`,
+            description: `Fareenn ${currency} wallet top-up`,
           },
         },
         customMetadata: { topUpId: topUp.id, userId: req.userId },

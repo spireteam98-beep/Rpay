@@ -846,6 +846,41 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS idx_dm_recipient_unread ON direct_messages(recipient_id) WHERE read_at IS NULL;
   `);
 
+  // Safety for user-to-user chat (App Store guideline 1.2): people can block
+  // someone (no messages either way) and report them; every report also opens
+  // a support ticket so staff see it in the Admin Portal.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_blocks (
+      blocker_id UUID NOT NULL REFERENCES users(id),
+      blocked_id UUID NOT NULL REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (blocker_id, blocked_id),
+      CHECK (blocker_id <> blocked_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id);
+
+    CREATE TABLE IF NOT EXISTS user_reports (
+      id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      reporter_id UUID NOT NULL REFERENCES users(id),
+      reported_id UUID NOT NULL REFERENCES users(id),
+      message_id  UUID,
+      reason      TEXT NOT NULL,
+      details     TEXT,
+      ticket_id   UUID,
+      status      TEXT NOT NULL DEFAULT 'OPEN',
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
+    -- Firebase Cloud Messaging device tokens (iPhone / Android push).
+    CREATE TABLE IF NOT EXISTS push_tokens (
+      token      TEXT PRIMARY KEY,
+      user_id    UUID NOT NULL REFERENCES users(id),
+      platform   TEXT NOT NULL DEFAULT 'unknown',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_tokens_user ON push_tokens(user_id);
+  `);
+
   // Messages to Fareenn and issue reports: one ticket per conversation,
   // answered by admin / support staff.
   await pool.query(`

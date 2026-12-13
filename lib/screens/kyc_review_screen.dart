@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/api_service.dart';
+import '../constants/features.dart';
 import '../services/nfc_service.dart';
 import '../widgets/kash_widgets.dart' show kashRoute;
 import 'messages_screen.dart';
@@ -535,6 +536,8 @@ class _KycDetailScreenState extends State<_KycDetailScreen> {
                     style: TextStyle(color: BybitPalette.muted),
                   ),
                 ),
+                // HIDDEN FOR NOW (chat) - to bring back, build with --dart-define=CHAT_FEATURES=true
+                if (chatFeaturesEnabled)
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
                   child: const Text(
@@ -600,8 +603,10 @@ class _KycDetailScreenState extends State<_KycDetailScreen> {
             _photo('$docType — back', _docs!['back']),
           ],
           const SizedBox(height: 18),
-          _cardSection(),
-          const SizedBox(height: 14),
+          if (cardFeaturesEnabled) ...[
+            _cardSection(),
+            const SizedBox(height: 14),
+          ],
           BybitPrimaryButton(
             label:
                 _busy
@@ -633,6 +638,8 @@ class _KycDetailScreenState extends State<_KycDetailScreen> {
                 ),
               ),
               const SizedBox(width: 6),
+              // HIDDEN FOR NOW (chat) - to bring back, build with --dart-define=CHAT_FEATURES=true
+              if (chatFeaturesEnabled)
               TextButton.icon(
                 onPressed:
                     _busy

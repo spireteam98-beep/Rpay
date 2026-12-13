@@ -8,6 +8,7 @@ import 'home_dashboard_screen.dart';
 import 'market_screen.dart';
 import 'send_money_screen.dart';
 import 'trading_screen.dart';
+import '../constants/features.dart';
 import 'wallet_screen.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -89,6 +90,8 @@ class _MainNavigationState extends State<MainNavigation> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _tab(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
+                // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+                if (cryptoFeaturesEnabled)
                 _tab(
                   1,
                   Icons.candlestick_chart_outlined,
@@ -96,6 +99,8 @@ class _MainNavigationState extends State<MainNavigation> {
                   'Markets',
                 ),
                 Expanded(child: _payButton()),
+                // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+                if (cryptoFeaturesEnabled)
                 _tab(
                   2,
                   Icons.swap_vert_circle_outlined,

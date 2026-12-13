@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_theme.dart';
 import 'touch_scale.dart';
@@ -200,6 +202,11 @@ class KashBackBar extends StatelessWidget implements PreferredSizeWidget {
 
 /// Fade+slide page route used across the app.
 Route<T> kashRoute<T>(Widget screen) {
+  // iPhone/iPad: the native slide-in page with the swipe-from-the-left-edge
+  // back gesture (a custom PageRouteBuilder has no back gesture on iOS).
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    return CupertinoPageRoute<T>(builder: (_) => screen);
+  }
   return PageRouteBuilder<T>(
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 280),

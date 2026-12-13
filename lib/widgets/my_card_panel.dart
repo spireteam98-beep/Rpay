@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../constants/features.dart';
 import 'touch_scale.dart';
 
 /// The user's own Fareenn card, shown full width on the wallet dashboard:
@@ -401,6 +402,8 @@ class _MyCardPanelState extends State<MyCardPanel> {
             const Spacer(),
             Row(
               children: [
+                // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
+                if (cryptoFeaturesEnabled)
                 Expanded(
                   child: _action(Icons.swap_horiz_rounded, 'Swap', () {
                     setState(() => _manageOpen = false);

@@ -14,6 +14,7 @@ import 'kyc_limits_screen.dart';
 import 'messages_screen.dart';
 import '../widgets/verified_tick.dart';
 import 'security_screen.dart';
+import '../constants/features.dart';
 import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -183,6 +184,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 18),
+              // HIDDEN FOR NOW (chat) - to bring back, build with --dart-define=CHAT_FEATURES=true
+              if (chatFeaturesEnabled)
               _tile(
                 Icons.chat_bubble_outline_rounded,
                 'Messages',

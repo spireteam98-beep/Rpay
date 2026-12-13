@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../constants/brand.dart';
+import '../constants/features.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../state/kash_app_state.dart';
@@ -69,7 +71,7 @@ class SettingsScreen extends StatelessWidget {
                 context,
                 Icons.support_agent_rounded,
                 'Support',
-                'Disputes and card help',
+                cardFeaturesEnabled ? 'Disputes and card help' : 'Disputes and account help',
                 onTap: () => showSupportDialog(context),
               ),
               _tile(
@@ -134,18 +136,17 @@ class SettingsScreen extends StatelessWidget {
       await ApiService.deleteAccount();
     } catch (err) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete account: $err')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not delete account: $err')));
       return;
     }
 
     await AuthService.signOut();
     if (!context.mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      kashRoute(const WelcomeScreen()),
-      (route) => false,
-    );
+    Navigator.of(
+      context,
+    ).pushAndRemoveUntil(kashRoute(const WelcomeScreen()), (route) => false);
   }
 
   void _showLegalCenter(BuildContext context) {
@@ -193,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
                                 label: Text(link.$1),
                                 onPressed:
                                     () => launchUrl(
-                                      Uri.parse('https://wayaki.com${link.$2}'),
+                                      Uri.parse('$kBrandWebsiteUrl${link.$2}'),
                                       mode: LaunchMode.externalApplication,
                                     ),
                               ),
@@ -304,7 +305,11 @@ class _PersonalDetailsScreen extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
                   "Phone number can't be changed — it's tied to your verified identity for compliance.",
-                  style: TextStyle(color: BybitPalette.muted, fontSize: 11.5, height: 1.3),
+                  style: TextStyle(
+                    color: BybitPalette.muted,
+                    fontSize: 11.5,
+                    height: 1.3,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -377,10 +382,18 @@ class _PersonalDetailsScreen extends StatelessWidget {
           ),
           if (locked) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.lock_outline_rounded, color: BybitPalette.muted, size: 15),
+            const Icon(
+              Icons.lock_outline_rounded,
+              color: BybitPalette.muted,
+              size: 15,
+            ),
           ] else if (onTap != null) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.edit_outlined, color: BybitPalette.accent, size: 15),
+            const Icon(
+              Icons.edit_outlined,
+              color: BybitPalette.accent,
+              size: 15,
+            ),
           ],
         ],
       ),
@@ -400,8 +413,9 @@ class _EditNameSheet extends StatefulWidget {
 }
 
 class _EditNameSheetState extends State<_EditNameSheet> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.currentName);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.currentName,
+  );
   bool _submitting = false;
   String? _error;
 
@@ -453,7 +467,11 @@ class _EditNameSheetState extends State<_EditNameSheet> {
             const SizedBox(height: 10),
             Text(
               _error!,
-              style: const TextStyle(color: BybitPalette.red, fontSize: 12.5, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                color: BybitPalette.red,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
           const SizedBox(height: 20),
@@ -566,7 +584,11 @@ class _ChangeEmailSheetState extends State<_ChangeEmailSheet> {
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: const TextStyle(color: BybitPalette.red, fontSize: 12.5, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  color: BybitPalette.red,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
             const SizedBox(height: 20),
@@ -600,7 +622,11 @@ class _ChangeEmailSheetState extends State<_ChangeEmailSheet> {
             const SizedBox(height: 10),
             Text(
               _error!,
-              style: const TextStyle(color: BybitPalette.red, fontSize: 12.5, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                color: BybitPalette.red,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
           const SizedBox(height: 20),
@@ -625,7 +651,9 @@ class _BottomSheetShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         decoration: const BoxDecoration(

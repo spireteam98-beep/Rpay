@@ -292,7 +292,7 @@ router.post('/', async (req, res, next) => {
       agent: inserted.rows[0],
       routedTo: sponsor
         ? { tier: sponsor.tier, businessName: sponsor.business_name, agentCode: sponsor.agent_code }
-        : { tier: 'WAYAKI_ADMIN', businessName: 'Wayaki platform team' },
+        : { tier: 'WAYAKI_ADMIN', businessName: 'Fareenn platform team' },
     });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
@@ -809,8 +809,8 @@ router.put('/fx-offer', async (req, res, next) => {
       return res.status(403).json({
         error:
           direction === 'AGENT_PROVIDES_USD'
-            ? 'Providing USD is not enabled on your account yet — ask Wayaki admin to grant it'
-            : 'Providing KES is not enabled on your account yet — ask Wayaki admin to grant it',
+            ? 'Providing USD is not enabled on your account yet — ask Fareenn support to grant it'
+            : 'Providing KES is not enabled on your account yet — ask Fareenn support to grant it',
       });
     }
     const rate = Number(req.body?.rateKesPerUsd);
@@ -830,7 +830,7 @@ router.put('/fx-offer', async (req, res, next) => {
     const reference = config.kesPerUsd;
     if (rate < reference * 0.5 || rate > reference * 1.1) {
       return res.status(400).json({
-        error: `Rate looks off — Wayaki's reference rate is ~${reference} KES/USD. Enter something close to (usually just under) that.`,
+        error: `Rate looks off — Fareenn's reference rate is ~${reference} KES/USD. Enter something close to (usually just under) that.`,
       });
     }
 

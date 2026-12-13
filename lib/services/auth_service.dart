@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_auth_service.dart';
+import 'push_service.dart';
 import 'realtime_service.dart';
 
 class AuthService {
@@ -85,7 +86,10 @@ class AuthService {
   }
 
   static Future<void> signOut() async {
-    RealtimeService.instance.stop(); // close the live notification stream
+    // Unregister this phone from push + clear the icon badge while the
+    // session is still valid, then close the live notification stream.
+    await PushService.stop().timeout(const Duration(seconds: 5), onTimeout: () {});
+    RealtimeService.instance.stop();
     await _prefs.setBool(_signedInKey, false);
     await _prefs.setBool(_biometricLockKey, false);
     unlockedThisSession = false;

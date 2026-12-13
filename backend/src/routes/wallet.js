@@ -225,7 +225,7 @@ router.post('/convert', async (req, res, next) => {
     await ledger.postWithClient(
       client,
       req.userId,
-      { title: `Convert ${from} to ${to}`, rail: 'Wayaki FX' },
+      { title: `Convert ${from} to ${to}`, rail: 'Fareenn FX' },
       [
         { accountName: `Customer ${from} wallet`, direction: 'debit', amountUsd: usdEquivalent, memo: `${amount.toFixed(2)} ${from}` },
         { accountName: `Customer ${to} wallet`, direction: 'credit', amountUsd: usdEquivalent, memo: `${convertedAmount.toFixed(2)} ${to}` },

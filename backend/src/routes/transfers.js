@@ -105,7 +105,7 @@ router.post('/', async (req, res, next) => {
     await ledger.postWithClient(
       client,
       req.userId,
-      { title: `Sent ${currency} to ${receiver.full_name}`, rail: 'Wayaki P2P' },
+      { title: `Sent ${currency} to ${receiver.full_name}`, rail: 'Fareenn P2P' },
       [
         { accountName: `Customer ${currency} wallet`, direction: 'debit', amountUsd, memo },
         { accountName: 'Wayaki transfer clearing', direction: 'credit', amountUsd, memo: transfer.rows[0].id },
@@ -114,7 +114,7 @@ router.post('/', async (req, res, next) => {
     await ledger.postWithClient(
       client,
       receiver.id,
-      { title: `Received ${currency}`, rail: 'Wayaki P2P' },
+      { title: `Received ${currency}`, rail: 'Fareenn P2P' },
       [
         { accountName: 'Wayaki transfer clearing', direction: 'debit', amountUsd, memo: transfer.rows[0].id },
         { accountName: `Customer ${currency} wallet`, direction: 'credit', amountUsd, memo },
@@ -139,7 +139,7 @@ router.post('/', async (req, res, next) => {
 
     notify.notifyUser(receiver.id, {
       title: 'Money received',
-      body: `You received ${amount} ${currency} from ${sender.full_name} on Wayaki.`,
+      body: `You received ${amount} ${currency} from ${sender.full_name} on Fareenn.`,
     });
 
     res.status(201).json({ transfer: transfer.rows[0] });

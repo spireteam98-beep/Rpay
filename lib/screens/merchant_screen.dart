@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import '../constants/features.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../constants/brand.dart';
 import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/polish.dart';
@@ -10,16 +12,17 @@ import 'card_charge_screen.dart';
 
 /// The shareable, scannable URL for a till — encoded into the QR code and
 /// shown as a copyable link. Any phone's camera app can open this directly
-/// (unlike the old custom `wayaki:` URI scheme, which nothing could open);
+/// (unlike the old custom app URI scheme, which nothing could open);
 /// the web app reads the `pay` query param on load and routes to
 /// PayMerchantScreen — see main.dart.
-String paymentLink(String till) => 'https://wayaki.com/app/?pay=$till';
+String paymentLink(String till) =>
+    Uri.https(kBrandWebsiteHost, '/app/', {'pay': till}).toString();
 
 /// Business onboarding + the merchant's till number, QR code and recent
 /// payments received — the software side of merchant payment acceptance.
 /// (Physical POS terminal distribution is a hardware/ops process outside
 /// this app; the QR code below already works as a software POS: any
-/// Wayaki user pays it straight from their wallet.)
+/// Fareenn user pays it straight from their wallet.)
 class MerchantScreen extends StatefulWidget {
   const MerchantScreen({super.key});
 
@@ -202,18 +205,20 @@ class _MerchantScreenState extends State<MerchantScreen> {
             ),
           ),
         ],
-        if (isActive) ...[
+        if (isActive && cardFeaturesEnabled) ...[
           const SizedBox(height: 20),
           BybitPrimaryButton(
             label: 'Charge a Fareenn card',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => CardChargeScreen(
-                  merchantId: merchant['id'] as String,
-                  merchantName: name,
+            onTap:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder:
+                        (_) => CardChargeScreen(
+                          merchantId: merchant['id'] as String,
+                          merchantName: name,
+                        ),
+                  ),
                 ),
-              ),
-            ),
           ),
         ],
         const SizedBox(height: 24),
@@ -364,7 +369,9 @@ class _MerchantScreenState extends State<MerchantScreen> {
                     );
                     final payer =
                         payment['payer_name'] as String? ?? 'Customer';
-                    final amount = double.tryParse(payment['amount']?.toString() ?? '') ?? 0;
+                    final amount =
+                        double.tryParse(payment['amount']?.toString() ?? '') ??
+                        0;
                     final currency = payment['currency'] as String? ?? 'USD';
                     final createdAt =
                         DateTime.tryParse(

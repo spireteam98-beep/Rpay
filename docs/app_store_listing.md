@@ -1,98 +1,63 @@
-# Wayaki — App Store Connect Listing
+# Fareenn — App Store Connect review checklist
 
-Copy-paste source for the App Store Connect "App Information" and "Version" pages. Fields marked **[CONFIRM]** need a decision from you before submission — see the note at the bottom.
+Use the values below as a starting point. Verify every service, privacy answer, and legal detail against the submitted build and the countries where it will be available. Do not treat this checklist as legal or regulatory confirmation.
 
-## App Information
+## App information
 
 | Field | Value |
 |---|---|
-| App name | Wayaki |
-| Subtitle (30 chars) | Crypto, Wallet & Bank in One |
-| Bundle ID | `com.wayaki.app` (fixed — was a `com.cryptoexchange.*` template leftover) |
+| App name | Fareenn |
+| Bundle ID | `app.fareenn` |
 | Primary category | Finance |
-| Secondary category | Business |
-| Copyright | © 2026 Wayaki. All rights reserved. **[CONFIRM legal entity name]** |
-| Support URL | https://wayaki.com/support |
-| Marketing URL | https://wayaki.com |
-| Privacy Policy URL | https://wayaki.com/privacy |
+| Support URL | https://www.fareenn.com/support |
+| Marketing URL | https://www.fareenn.com |
+| Privacy Policy URL | https://www.fareenn.com/privacy |
+| Terms | https://www.fareenn.com/terms |
+| Account deletion | https://www.fareenn.com/data-deletion |
+| Support contact | info@fareenn.com |
+| Copyright / seller identity | Confirm the correct App Store seller/legal name before submission. |
 
-## Promotional text (170 chars, editable without a new build)
+## Suggested description
 
-```
-Send money, hold crypto, and bank — all from one Wayaki account. Fast mobile-money cash in/out, live crypto prices, and a virtual bank account built for East Africa and the diaspora.
-```
+Fareenn provides digital wallet and payment features in one app. Depending on your location, account verification, and service availability, you may be able to manage supported balances, send or receive transfers, and make merchant payments.
 
-## Description (4000 char max)
+Available services, fees, limits, and transaction times vary. Review the terms and transaction details shown in the app before confirming a transaction. Digital-asset services involve risk, including possible loss of value.
 
-```
-Wayaki is the one app where your money arrives, lives and moves.
+For help, visit https://www.fareenn.com/support.
 
-Every Wayaki account gives you three balances in a single login:
+## App Review preparation
 
-CRYPTO WALLET
-Buy, sell and hold BTC, ETH, USDT and more with live market pricing. Track your portfolio, watch real-time charts, and move between crypto and cash whenever you need to.
+- Keep the production review environment and sign-in services available for the full review period.
+- Add working reviewer credentials and any required verification instructions in App Store Connect's private App Review Information fields. Do not put credentials in this repository or public documentation.
+- Explain any KYC steps, supported test flows, expected one-time codes, and how the reviewer can reach a usable state without bypassing production controls.
+- Test account deletion from the submitted iOS build. The app provides an in-app deletion request; confirm the page and app wording match the current backend behavior and legally required retention.
+- NFC and other hardware-dependent features may not be testable in Simulator. Provide a compatible physical-device test path and explain any required card or second device in the private review notes.
+- Confirm each advertised payment, digital-asset, and money-movement feature is available in the submitted build and in every selected storefront. Provide Apple with any required provider, licensing, or compliance information through the appropriate private submission fields.
+- Confirm the support mailbox is active and monitored, and that the public policy URLs load without sign-in.
+- Confirm transactional email uses a verified Fareenn sender address; the backend deployment may override its repository fallback.
+- Confirm the App Store seller name, copyright line, and any legally required operator disclosures. The public pages currently identify the service using the Fareenn brand only; the legal operator and applicable permissions have not been independently confirmed here.
 
-MOBILE MONEY WALLET
-Cash in and out through the mobile-money providers you already use — EVC Plus, Zaad, Sahal, M-Pesa and more. Send money to friends and family instantly, whether they're on Wayaki or on a mobile-money rail.
+## Sign-in requirement to check
 
-VIRTUAL BANK ACCOUNT
-Get a named account with its own account number for receiving and holding funds — a foundation for full bank-grade features as Wayaki's banking license roadmap rolls out.
+The current iOS sign-in flow uses Google. Review App Store Review Guideline 4.8 before submission: apps that use a third-party sign-in service for the user's primary account may need to offer an equivalent privacy-focused sign-in option, commonly Sign in with Apple, unless an exception applies. Confirm applicability and resolve it before submitting.
 
-BUILT FOR HOW YOU ACTUALLY MOVE MONEY
-- Send to another Wayaki user or straight to a mobile-money number
-- Pay bills and merchants directly from your wallet
-- Cash in via mobile money or card
-- Track every transaction in one place, with clear statuses and receipts
-- Tiered identity verification (KYC) unlocks higher limits as you verify more
+## App Privacy questionnaire
 
-SECURITY YOU CAN CHECK
-- Identity verification and transaction monitoring designed around financial-industry AML practices
-- Account security controls in Settings, including session and device management
-- Your funds and data are never sold to third parties
+Do not copy privacy answers from this file without checking the submitted build, SDKs, backend, and data flows. Review at least:
 
-Whether you're a diaspora sender getting money home fast, a merchant getting paid, or someone who wants crypto, mobile money and banking in one place — Wayaki brings it together.
+- Account identifiers and contact details, including Google/Firebase sign-in information.
+- Identity-verification documents and any selfie or liveness data.
+- Financial and transaction information, including wallet and payment activity.
+- Device, diagnostics, and notification-token data collected by the app or SDKs.
+- Support messages and attachments.
+- Whether any collected data is linked to a user, used for tracking, or shared with service providers.
 
-Questions or need help? Reach us any time at support@wayaki.com.
-```
+## Public policy pages
 
-## Keywords (100 chars, comma-separated, no spaces needed)
+- Privacy: https://www.fareenn.com/privacy
+- Terms: https://www.fareenn.com/terms
+- Support: https://www.fareenn.com/support
+- Account deletion: https://www.fareenn.com/data-deletion
+- Risk disclosure: https://www.fareenn.com/disclaimer
 
-```
-crypto,wallet,mobile money,remittance,send money,bank,fintech,bitcoin,ethereum,p2p,Africa,diaspora
-```
-
-## What's New in This Version (release notes — update per submission)
-
-```
-- Rebranded to Wayaki with a refreshed look
-- Reworked Send Money flow with mobile-money provider picker (EVC Plus, Zaad, Sahal, M-Pesa, Waafi, MTN)
-- Bug fixes and performance improvements
-```
-
-## App Privacy questionnaire (App Store Connect → App Privacy)
-
-Recommended answers based on what the app actually collects (see `web/privacy.html`). Confirm against your final backend behavior before submitting — Apple checks this against real app behavior.
-
-| Data type | Collected? | Linked to identity? | Used for tracking? |
-|---|---|---|---|
-| Name, email, phone number | Yes | Yes | No |
-| Government ID / KYC documents | Yes | Yes | No |
-| Financial info (balances, transaction history) | Yes | Yes | No |
-| Crypto wallet address / on-chain activity | Yes | Yes | No |
-| Precise/coarse location | No (not currently collected) | — | — |
-| Device ID / crash data | Yes | Yes | No |
-| Customer support content | Yes | Yes | No |
-
-Apple will also ask about **Account Deletion** (Guideline 5.1.1(v)) — answer "Yes, users can delete their account" (Settings → Delete account, see below).
-
-## Account Deletion (Guideline 5.1.1(v))
-
-Implemented: Settings → Delete account, with a confirmation dialog, calls `POST /auth/delete-account`, and signs the user out. The backend sets a `deletion_requested_at` timestamp and blocks that account from signing in again immediately; financial/KYC records are retained for the compliance period described in the Privacy Policy rather than hard-deleted on the spot (this matches how most regulated fintech apps satisfy the guideline — Apple's requirement is that the request be initiated in-app, not that data vanish instantly).
-
----
-
-## Before you submit — remaining flags
-
-1. **wayaki.com isn't live yet from what I can tell.** The Privacy Policy and Support URLs above only work once `wayaki.com` is registered, DNS-pointed at your Vercel project, and the site is deployed — App Store review will click these links. The app's welcome screen now links to `/privacy.html` and `/support.html` directly (verified working), so they're also reachable without signing in once the domain is live.
-2. **Support inbox** — `support@wayaki.com` needs to actually exist and be monitored; App Store reviewers do test it.
-3. **Illustrative sample data** — the Wallet screen's "Recent Activities" falls back to Starbucks/Netflix/Spotify/Amazon-branded sample transactions when a user has no real history yet. Real transactions always take priority, but using third-party brand logos/names in sample data is worth a legal look before shipping — it's a trademark question, not something I changed.
+Source changes do not update the live website until the site is built and deployed. Recheck all live pages and the App Store metadata after deployment.

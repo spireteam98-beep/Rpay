@@ -123,8 +123,8 @@ class AuthStepScaffold extends StatelessWidget {
                           color: BybitPalette.surface2,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.arrow_back_rounded,
+                        child: Icon(
+                          Icons.adaptive.arrow_back,
                           color: Colors.white,
                           size: 20,
                         ),

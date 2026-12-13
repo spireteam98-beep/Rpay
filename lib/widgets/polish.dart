@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import '../constants/brand.dart';
+import '../constants/features.dart';
 import 'bybit_wallet_ui.dart';
 import 'touch_scale.dart';
-
-const kSupportEmail = 'support@wayaki.com';
 
 /// A lightweight "contact support" dialog reused wherever a screen needs a
 /// support action without a full disputes/ticketing backend behind it.
@@ -40,8 +40,10 @@ Future<void> showSupportDialog(BuildContext context) {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Reach the support team for disputes, card issues, or anything else — we typically reply within a business day.',
+                Text(
+                  cardFeaturesEnabled
+                      ? 'Reach the support team for disputes, card issues, or anything else — we typically reply within a business day.'
+                      : 'Reach the support team for disputes, account issues, or anything else — we typically reply within a business day.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: BybitPalette.muted2, fontSize: 13),
                 ),

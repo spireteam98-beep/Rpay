@@ -3,9 +3,13 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../constants/brand.dart';
+import '../../constants/features.dart';
 import '../../services/api_service.dart';
+import '../../services/apple_auth_service.dart';
 import '../../services/firebase_auth_service.dart';
 import '../../services/google_auth_service.dart';
 import '../../widgets/bybit_wallet_ui.dart';
@@ -107,6 +111,39 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         setState(() {
           _busy = false;
           _error = 'Google sign-in failed: $err';
+        });
+      }
+    }
+  }
+
+  Future<void> _continueWithApple() async {
+    if (_busy) return;
+    HapticFeedback.lightImpact();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final idToken = await AppleAuthService.signIn();
+      if (idToken == null) {
+        // User closed the Apple sheet.
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      await _finishWithToken(idToken);
+    } on GoogleAuthException catch (err) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = err.message;
+        });
+      }
+    } catch (err) {
+      debugPrint('[Welcome] Apple sign-in failed: $err');
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'Sign in with Apple failed: $err';
         });
       }
     }
@@ -468,8 +505,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           children: [
             _reveal(1, _quickActions()),
             const SizedBox(height: 44),
-            _reveal(2, _forYou()),
-            const SizedBox(height: 48),
+            // The Fareenn card banner is Android-only.
+            if (cardFeaturesEnabled) ...[
+              _reveal(2, _forYou()),
+              const SizedBox(height: 48),
+            ],
             _reveal(3, _join()),
             const SizedBox(height: 36),
             Center(child: _legal()),
@@ -666,8 +706,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Sign in or create your account with Google. New here? '
-              "We'll set up your profile, PIN and Face ID next.",
+              AppleAuthService.isAvailable
+                  ? 'Sign in or create your account with Apple or Google. '
+                      "New here? We'll set up your profile, PIN and Face ID next."
+                  : 'Sign in or create your account with Google. New here? '
+                      "We'll set up your profile, PIN and Face ID next.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: BybitPalette.muted,
@@ -680,8 +723,64 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               AuthErrorBanner(_error!),
               const SizedBox(height: 14),
             ],
+            if (AppleAuthService.isAvailable) ...[
+              _appleButton(),
+              const SizedBox(height: 12),
+            ],
             _googleButton(),
+            const SizedBox(height: 6),
+            // Email + password sign-in (the existing /login screen). Also
+            // what App Review uses with the demo accounts.
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : () => context.push('/login'),
+                child: const Text(
+                  'Sign in with email and password',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.underline,
+                    decorationColor: Colors.white54,
+                  ),
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Apple's standard black "Sign in with Apple" style button.
+  Widget _appleButton() {
+    return TouchScale(
+      onTap: _busy ? null : _continueWithApple,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: _busy ? 0.7 : 1,
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.apple, color: Colors.white, size: 26),
+              SizedBox(width: 10),
+              Text(
+                'Sign in with Apple',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -750,15 +849,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           runSpacing: 6,
           children: [
             GestureDetector(
-              onTap: () => _open('/terms.html'),
+              onTap: () => _open('/terms'),
               child: const Text('Terms', style: linkStyle),
             ),
             GestureDetector(
-              onTap: () => _open('/privacy.html'),
+              onTap: () => _open('/privacy'),
               child: const Text('Privacy Policy', style: linkStyle),
             ),
             GestureDetector(
-              onTap: () => _open('/support.html'),
+              onTap: () => _open('/support'),
               child: const Text('Support', style: linkStyle),
             ),
           ],
@@ -768,7 +867,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 
   Future<void> _open(String path) async {
-    final uri = Uri.parse(kIsWeb ? path : 'https://wayaki.com$path');
+    final uri = Uri.parse(kIsWeb ? path : '$kBrandWebsiteUrl$path');
     await launchUrl(uri, webOnlyWindowName: '_blank');
   }
 }

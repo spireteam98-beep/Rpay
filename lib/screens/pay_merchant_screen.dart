@@ -8,7 +8,7 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/polish.dart';
 
 /// Reached by scanning a merchant's QR code or opening their payment link
-/// (wayaki.com/app/ with a `pay` query param set to the till number — see
+/// (fareenn.com/app/ with a `pay` query param set to the till number — see
 /// main.dart, which routes here) or by typing in a till number directly.
 /// Shows who you're about to pay before
 /// asking for an amount.
@@ -98,7 +98,8 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
                 : SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-                  child: _paid ? _successView(_merchant!) : _payForm(_merchant!),
+                  child:
+                      _paid ? _successView(_merchant!) : _payForm(_merchant!),
                 ),
       ),
     );
@@ -170,7 +171,9 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
                 hint: '0.00',
                 icon: Icons.payments_outlined,
                 controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -214,7 +217,8 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
                           ),
                         ],
                         onChanged:
-                            (value) => setState(() => _currency = value ?? 'KES'),
+                            (value) =>
+                                setState(() => _currency = value ?? 'KES'),
                       ),
                     ),
                   ),

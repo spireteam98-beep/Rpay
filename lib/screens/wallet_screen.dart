@@ -4,6 +4,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
+import '../constants/features.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/kash_account.dart';
@@ -35,6 +37,7 @@ import '../widgets/verified_tick.dart';
 import '../widgets/account_move_sheet.dart';
 import '../services/api_service.dart';
 import '../services/realtime_service.dart';
+import '../services/push_service.dart';
 import '../constants/brand.dart';
 
 /// Wallet home — red brand header with a dotted texture, then a charcoal
@@ -61,6 +64,7 @@ class _WalletScreenState extends State<WalletScreen> {
   void initState() {
     super.initState();
     _rt.start();
+    PushService.start(); // phone push + app-icon badge
     _rt.refreshCounts();
     _incomingSub = _rt.incoming.listen(_showBanner);
   }
@@ -198,8 +202,10 @@ class _WalletScreenState extends State<WalletScreen> {
                               // Send / Receive below it.
                               _myCard(context, appState),
                               const SizedBox(height: 18),
-                              _tapCardTile(context),
-                              const SizedBox(height: 8),
+                              if (cardFeaturesEnabled) ...[
+                                _tapCardTile(context),
+                                const SizedBox(height: 8),
+                              ],
                             ],
                           )
                         : Column(
@@ -590,9 +596,12 @@ class _WalletScreenState extends State<WalletScreen> {
           AnimatedAlign(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
-            alignment: Alignment(_view - 1.0, 0),
+            // Three segments with Cards (Android); Wallet | Business otherwise.
+            alignment: cardFeaturesEnabled
+                ? Alignment(_view - 1.0, 0)
+                : Alignment(_view == 2 ? 1 : -1, 0),
             child: FractionallySizedBox(
-              widthFactor: 1 / 3,
+              widthFactor: cardFeaturesEnabled ? 1 / 3 : 1 / 2,
               child: Container(
                 height: 38,
                 decoration: BoxDecoration(
@@ -612,7 +621,8 @@ class _WalletScreenState extends State<WalletScreen> {
           Row(
             children: [
               seg('Wallet', Icons.account_balance_wallet_outlined, 0),
-              seg('Cards', Icons.credit_card_rounded, 1),
+              if (cardFeaturesEnabled)
+                seg('Cards', Icons.credit_card_rounded, 1),
               seg('Business', Icons.storefront_rounded, 2),
             ],
           ),
@@ -636,10 +646,12 @@ class _WalletScreenState extends State<WalletScreen> {
             _quickActions(context),
             const SizedBox(height: 34),
           ],
-          _sectionHeading('For you'),
-          const SizedBox(height: 16),
-          _promoCard(context),
-          const SizedBox(height: 34),
+          if (cardFeaturesEnabled) ...[
+            _sectionHeading('For you'),
+            const SizedBox(height: 16),
+            _promoCard(context),
+            const SizedBox(height: 34),
+          ],
           _sectionHeading(
             'Accounts',
             action: 'Convert',
@@ -732,9 +744,10 @@ class _WalletScreenState extends State<WalletScreen> {
     final actions = <(IconData, String, Widget)>[
       (Icons.north_east_rounded, 'Send', const SendMoneyScreen()),
       (Icons.south_west_rounded, 'Receive', const ReceiveScreen()),
-      (Icons.smartphone_rounded, 'Cash in', const CashInScreen()),
+      (Icons.add_card_rounded, 'Top up', const CashInScreen()),
       (Icons.receipt_long_rounded, 'Pay bills', const BillPayScreen()),
-      (Icons.phonelink_ring_rounded, 'Tap to pay', const TapToPayScreen()),
+      if (cardFeaturesEnabled)
+        (Icons.phonelink_ring_rounded, 'Tap to pay', const TapToPayScreen()),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -903,10 +916,12 @@ class _WalletScreenState extends State<WalletScreen> {
             : 'Please update your details and try again.',
       );
     }
-    return const _KycInfo(
+    return _KycInfo(
       _KycState.pending,
       'KYC pending',
-      'Finish verifying your identity to activate your card and Wallet ID.',
+      cardFeaturesEnabled
+          ? 'Finish verifying your identity to activate your card and Wallet ID.'
+          : 'Finish verifying your identity to activate your Wallet ID.',
     );
   }
 
@@ -1125,10 +1140,14 @@ class _WalletScreenState extends State<WalletScreen> {
               children: [
                 const Text('Become a business', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
                 const SizedBox(height: 6),
-                const Text('Turn your Android phone into a payment terminal and accept Fareenn payments.',
+                Text(
+                    cardFeaturesEnabled
+                        ? 'Turn your Android phone into a payment terminal and accept Fareenn payments.'
+                        : 'Accept Fareenn payments with your own business ID and QR code.',
                     style: TextStyle(color: BybitPalette.muted, fontSize: 14, height: 1.4)),
                 const SizedBox(height: 8),
-                perk(Icons.contactless_outlined, 'Accept Fareenn card taps with customer PIN'),
+                if (cardFeaturesEnabled)
+                  perk(Icons.contactless_outlined, 'Accept Fareenn card taps with customer PIN'),
                 perk(Icons.qr_code_2_rounded, 'Get a business ID and QR code for payments'),
                 perk(Icons.receipt_long_rounded, 'Track sales and add staff tellers'),
                 const SizedBox(height: 20),
@@ -1204,6 +1223,7 @@ class _WalletScreenState extends State<WalletScreen> {
         const SizedBox(height: 18),
         _businessAccountCard(context, m),
         const SizedBox(height: 14),
+        if (cardFeaturesEnabled)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: TouchScale(
@@ -1250,9 +1270,9 @@ class _WalletScreenState extends State<WalletScreen> {
         _sectionHeading('Recent sales'),
         const SizedBox(height: 12),
         if (sales.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text('No sales yet. Your first card payment will show here.',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(cardFeaturesEnabled ? 'No sales yet. Your first card payment will show here.' : 'No sales yet. Your first payment will show here.',
                 style: TextStyle(color: BybitPalette.muted, fontSize: 14)),
           )
         else
@@ -2001,6 +2021,7 @@ class _WalletScreenState extends State<WalletScreen> {
       _SampleTx.person('Amina Yusuf', 'Sent', 40.00,
           initials: 'AY', color: const Color(0xFFA855F7),
           at: now.subtract(const Duration(hours: 6))),
+      if (cardFeaturesEnabled)
       _SampleTx.logo('Starbucks', 'Card tap', 6.80,
           asset: 'assets/images/starbuxks.jpg',
           at: now.subtract(const Duration(days: 1, hours: 2))),

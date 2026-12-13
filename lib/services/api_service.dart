@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart'
+    show debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb, TargetPlatform;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
@@ -13,13 +14,15 @@ class ApiService {
   /// Defaults to the Railway backend (fareenn-api, production).
   static const String _baseUrlOverride = String.fromEnvironment('API_BASE_URL');
 
-  /// Debug builds (`flutter run`) talk to the local backend
-  /// (`npm start` in backend/, port 8080) so new endpoints work before
-  /// they're deployed. Release builds use the deployed API. Either can be
+  /// Debug builds use the local backend except on iOS, where the deployed
+  /// API is the useful default for simulator/device runs. Any target can be
   /// overridden with `--dart-define=API_BASE_URL=...`.
   static String get baseUrl {
     if (_baseUrlOverride.isNotEmpty) return _baseUrlOverride;
-    if (kDebugMode) return 'http://localhost:8080';
+    if (kDebugMode &&
+        (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) {
+      return 'http://localhost:8080';
+    }
     return 'https://fareenn-api-production.up.railway.app';
   }
 
@@ -1186,6 +1189,68 @@ class ApiService {
         (decoded as Map)['error'] as String? ?? 'Could not load messages',
       );
     return (decoded as List).cast<Map<String, dynamic>>();
+  }
+
+  // ── Chat safety: block & report ──
+
+  static Future<void> blockUser(String who) =>
+      _authedPostJson('social/block/${Uri.encodeComponent(who)}', const {});
+
+  static Future<void> unblockUser(String who) async {
+    try {
+      final res = await http
+          .delete(
+            Uri.parse('$baseUrl/social/block/${Uri.encodeComponent(who)}'),
+            headers: _headers(authed: true),
+          )
+          .timeout(_timeout);
+      if (res.statusCode != 200) throw ApiException('Could not unblock');
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
+    }
+  }
+
+  /// [reason]: spam, scam, harassment, inappropriate or other.
+  static Future<void> reportUser(
+    String who, {
+    required String reason,
+    String? details,
+    bool block = false,
+  }) =>
+      _authedPostJson('social/report', {
+        'who': who,
+        'reason': reason,
+        if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+        'block': block,
+      });
+
+  // ── Push notification device tokens ──
+
+  static Future<void> registerPushToken(String token, String platform) async {
+    if (!hasSession) return;
+    try {
+      await _authedPostJson('social/push-token', {
+        'token': token,
+        'platform': platform,
+      });
+    } catch (_) {/* best-effort; retried on next launch */}
+  }
+
+  static Future<void> unregisterPushToken(String token) async {
+    if (!hasSession) return;
+    try {
+      await http
+          .delete(
+            Uri.parse('$baseUrl/social/push-token'),
+            headers: _headers(authed: true),
+            body: jsonEncode({'token': token}),
+          )
+          .timeout(_timeout);
+    } catch (_) {}
   }
 
   /// Thread with one person (user id or any identifier); marks it read.
