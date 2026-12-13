@@ -79,7 +79,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  Future<void> _continueWithGoogle() async {
+  Future<void> _continueWithGoogle() =>
+      _continueWith(GoogleAuthService.signIn, 'Google');
+
+  Future<void> _continueWithApple() =>
+      _continueWith(GoogleAuthService.signInWithApple, 'Apple');
+
+  Future<void> _continueWith(
+    Future<String?> Function() signIn,
+    String label,
+  ) async {
     if (_busy) return;
     HapticFeedback.lightImpact();
     setState(() {
@@ -87,9 +96,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       _error = null;
     });
     try {
-      final idToken = await GoogleAuthService.signIn();
+      final idToken = await signIn();
       if (idToken == null) {
-        // User closed the Google picker (or we switched to redirect).
+        // User closed the $label picker (or we switched to redirect).
         if (mounted) setState(() => _busy = false);
         return;
       }
@@ -102,11 +111,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         });
       }
     } catch (err) {
-      debugPrint('[Welcome] Google sign-in failed: $err');
+      debugPrint('[Welcome] $label sign-in failed: $err');
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Google sign-in failed: $err';
+          _error = '$label sign-in failed: $err';
         });
       }
     }
@@ -666,8 +675,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Sign in or create your account with Google. New here? '
-              "We'll set up your profile, PIN and Face ID next.",
+              'Sign in or create your account with '
+              '${GoogleAuthService.appleAvailable ? 'Apple or Google' : 'Google'}. '
+              "New here? We'll set up your profile, PIN and Face ID next.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: BybitPalette.muted,
@@ -680,8 +690,47 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               AuthErrorBanner(_error!),
               const SizedBox(height: 14),
             ],
+            if (GoogleAuthService.appleAvailable) ...[
+              _appleButton(),
+              const SizedBox(height: 12),
+            ],
             _googleButton(),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// "Continue with Apple" — black button, white Apple logo, per Apple's
+  /// Sign in with Apple button guidelines.
+  Widget _appleButton() {
+    return TouchScale(
+      onTap: _busy ? null : _continueWithApple,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: _busy ? 0.7 : 1,
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0x33FFFFFF)),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.apple, color: Colors.white, size: 24),
+              SizedBox(width: 10),
+              Text(
+                'Continue with Apple',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

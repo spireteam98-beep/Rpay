@@ -37,22 +37,42 @@ class GoogleAuthService {
 
   /// Opens the Google account picker. Returns a fresh Firebase ID token,
   /// or null if the user closed the picker.
-  static Future<String?> signIn() async {
+  static Future<String?> signIn() => _signInWith(
+    GoogleAuthProvider()
+      ..addScope('email')
+      ..addScope('profile')
+      ..setCustomParameters({'prompt': 'select_account'}),
+    'Google',
+  );
+
+  /// Sign in with Apple. On iOS firebase_auth uses Apple's native
+  /// sheet (needs the "Sign in with Apple" entitlement); on web it opens
+  /// Apple's popup (needs the Services ID configured in Firebase).
+  static Future<String?> signInWithApple() => _signInWith(
+    AppleAuthProvider()
+      ..addScope('email')
+      ..addScope('name'),
+    'Apple',
+  );
+
+  /// True where the Apple button should show: iOS always, the
+  /// web build only when built with --dart-define=APPLE_SIGN_IN_WEB=true
+  /// (after the Apple Services ID + key are set in Firebase).
+  static bool get appleAvailable {
+    if (kIsWeb) return const bool.fromEnvironment('APPLE_SIGN_IN_WEB');
+    return defaultTargetPlatform == TargetPlatform.iOS;
+  }
+
+  static Future<String?> _signInWith(AuthProvider provider, String label) async {
     // Only wait for Firebase when it isn't up yet. Any await before the
     // popup opens can cost the browser's "user tapped" permission, and
-    // Safari/iOS then blocks the Google window outright.
+    // Safari/iOS then blocks the sign-in window outright.
     if (!isConfigured) await FirebaseAuthService.ensureInitialized();
     if (!isConfigured) {
-      throw const GoogleAuthException(
-        'Google sign-in is not set up yet. Please try again later.',
+      throw GoogleAuthException(
+        '$label sign-in is not set up yet. Please try again later.',
       );
     }
-
-    final provider =
-        GoogleAuthProvider()
-          ..addScope('email')
-          ..addScope('profile')
-          ..setCustomParameters({'prompt': 'select_account'});
 
     try {
       final UserCredential credential =
@@ -61,8 +81,8 @@ class GoogleAuthService {
               : await FirebaseAuth.instance.signInWithProvider(provider);
       final token = await credential.user?.getIdToken(true);
       if (token == null || token.isEmpty) {
-        throw const GoogleAuthException(
-          'Google did not return an account. Please try again.',
+        throw GoogleAuthException(
+          '$label did not return an account. Please try again.',
         );
       }
       return token;
@@ -78,7 +98,7 @@ class GoogleAuthService {
       };
       if (cancelled.contains(err.code)) {
         throw GoogleAuthException(
-          'The Google window closed before sign-in finished. '
+          'The $label window closed before sign-in finished. '
           'Try again (${err.code}).',
         );
       }
@@ -92,15 +112,15 @@ class GoogleAuthService {
       }
       if (err.code == 'unauthorized-domain') {
         throw GoogleAuthException(
-          'This web address is not allowed for Google sign-in. Add '
+          'This web address is not allowed for $label sign-in. Add '
           '"${Uri.base.host}" in Firebase console → Authentication → '
           'Settings → Authorized domains.',
         );
       }
       if (err.code == 'operation-not-allowed') {
-        throw const GoogleAuthException(
-          'Google sign-in is turned off for this Firebase project. Enable it '
-          'in Firebase console → Authentication → Sign-in method → Google.',
+        throw GoogleAuthException(
+          '$label sign-in is turned off for this Firebase project. Enable it '
+          'in Firebase console → Authentication → Sign-in method → $label.',
         );
       }
       if (err.code == 'network-request-failed') {
@@ -114,7 +134,7 @@ class GoogleAuthService {
         );
       }
       throw GoogleAuthException(
-        '${err.message ?? 'Google sign-in failed.'} (${err.code})',
+        '${err.message ?? '$label sign-in failed.'} (${err.code})',
       );
     }
   }
