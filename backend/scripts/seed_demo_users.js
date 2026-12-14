@@ -8,8 +8,13 @@
  * /auth/login). Safe to re-run: existing accounts are updated, the test
  * user's balance is reset to $20 and the merchant keeps its till number.
  *
+ * Both accounts' 4-digit PIN is also (re)set, to 1244 by default (the PIN
+ * given to App Review), or to DEMO_PIN if set. Re-run this whenever
+ * someone changed a demo PIN by mistake.
+ *
  * The password is never stored here. Run with Railway's environment:
  *   DEMO_PASSWORD='...' railway run node scripts/seed_demo_users.js
+ *   (optional) DEMO_PIN=1244
  */
 const bcrypt = require('bcryptjs');
 const { pool } = require('../src/db');
@@ -34,6 +39,9 @@ const DEMO_USERS = [
 
 const REGION_CODE = '2'; // Banadir
 
+// The PIN App Review is told to use (see the review notes).
+const DEFAULT_DEMO_PIN = '1244';
+
 function accountNumber(userId) {
   return `WY${String(userId).replace(/-/g, '').slice(0, 12).toUpperCase()}`;
 }
@@ -47,7 +55,7 @@ async function uniqueTill(client) {
   throw new Error('Could not find a free till number');
 }
 
-async function upsertUser(client, spec, passwordHash) {
+async function upsertUser(client, spec, passwordHash, pinHash) {
   const fullName = `${spec.firstName} ${spec.lastName}`;
   let user = (
     await client.query('SELECT id, wallet_index FROM users WHERE LOWER(email) = LOWER($1)', [
@@ -58,18 +66,20 @@ async function upsertUser(client, spec, passwordHash) {
   if (user) {
     await client.query(
       `UPDATE users SET password_hash = $1, full_name = $2, first_name = $3, last_name = $4,
-              email_verified = TRUE, status = 'ACTIVE', deletion_requested_at = NULL
+              email_verified = TRUE, status = 'ACTIVE', deletion_requested_at = NULL,
+              pin_hash = $6
         WHERE id = $5`,
-      [passwordHash, fullName, spec.firstName, spec.lastName, user.id],
+      [passwordHash, fullName, spec.firstName, spec.lastName, user.id, pinHash],
     );
   } else {
     user = (
       await client.query(
         `INSERT INTO users (full_name, first_name, last_name, email, phone, password_hash,
-                            email_verified)
-         VALUES ($1,$2,$3,$4,$5,$6,TRUE)
+                            email_verified, pin_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,TRUE,$7)
          RETURNING id, wallet_index`,
-        [fullName, spec.firstName, spec.lastName, spec.email, `demo:${spec.email}`, passwordHash],
+        [fullName, spec.firstName, spec.lastName, spec.email, `demo:${spec.email}`, passwordHash,
+          pinHash],
       )
     ).rows[0];
   }
@@ -127,12 +137,15 @@ async function main() {
     throw new Error('Set DEMO_PASSWORD (at least 8 characters) to run this script');
   }
   const passwordHash = await bcrypt.hash(password, 10);
+  const pin = String(process.env.DEMO_PIN || DEFAULT_DEMO_PIN).trim();
+  if (!/^\d{4}$/.test(pin)) throw new Error('DEMO_PIN must be exactly 4 digits');
+  const pinHash = await bcrypt.hash(pin, 10);
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     for (const spec of DEMO_USERS) {
-      const userId = await upsertUser(client, spec, passwordHash);
+      const userId = await upsertUser(client, spec, passwordHash, pinHash);
       if (spec.merchant) await ensureMerchant(client, userId, spec.merchant);
     }
     await client.query('COMMIT');
@@ -151,6 +164,7 @@ async function main() {
     [DEMO_USERS.map((u) => u.email)],
   );
   console.table(summary.rows);
+  console.log(`Demo PIN for both accounts: ${pin}`);
 }
 
 main()
