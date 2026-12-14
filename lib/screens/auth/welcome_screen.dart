@@ -3,7 +3,6 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../constants/brand.dart';
@@ -13,8 +12,10 @@ import '../../services/apple_auth_service.dart';
 import '../../services/firebase_auth_service.dart';
 import '../../services/google_auth_service.dart';
 import '../../widgets/bybit_wallet_ui.dart';
+import '../../widgets/kash_widgets.dart';
 import '../../widgets/touch_scale.dart';
 import 'auth_flow.dart';
+import 'email_auth_screen.dart';
 import 'auth_ui.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/fareenn_card.dart';
@@ -707,10 +708,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             const SizedBox(height: 6),
             Text(
               AppleAuthService.isAvailable
-                  ? 'Sign in or create your account with Apple or Google. '
-                      "New here? We'll set up your profile, PIN and Face ID next."
-                  : 'Sign in or create your account with Google. New here? '
-                      "We'll set up your profile, PIN and Face ID next.",
+                  ? 'Sign in or create your account with Apple, Google or '
+                      "email. New here? We'll set up your profile, PIN and "
+                      'Face ID next.'
+                  : 'Sign in or create your account with Google or email. '
+                      "New here? We'll set up your profile, PIN and Face ID "
+                      'next.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: BybitPalette.muted,
@@ -728,25 +731,73 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               const SizedBox(height: 12),
             ],
             _googleButton(),
-            const SizedBox(height: 6),
-            // Email + password sign-in (the existing /login screen). Also
-            // what App Review uses with the demo accounts.
+            const SizedBox(height: 12),
+            _emailButton(),
+            const SizedBox(height: 4),
             Center(
               child: TextButton(
-                onPressed: _busy ? null : () => context.push('/login'),
-                child: const Text(
-                  'Sign in with email and password',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.underline,
-                    decorationColor: Colors.white54,
+                onPressed: _busy ? null : () => _openEmail(signUp: true),
+                child: const Text.rich(
+                  TextSpan(
+                    text: 'New to Fareenn? ',
+                    style: TextStyle(color: BybitPalette.muted, fontSize: 14),
+                    children: [
+                      TextSpan(
+                        text: 'Create an account with email',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                          decorationColor: Colors.white54,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _openEmail({bool signUp = false}) {
+    HapticFeedback.lightImpact();
+    Navigator.of(
+      context,
+    ).push(kashRoute(EmailAuthScreen(startWithSignUp: signUp)));
+  }
+
+  /// Outlined "Continue with email" — any address (Gmail, iCloud, ...).
+  Widget _emailButton() {
+    return TouchScale(
+      onTap: _busy ? null : _openEmail,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: _busy ? 0.7 : 1,
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            color: BybitPalette.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.mail_outline_rounded, color: Colors.white, size: 22),
+              SizedBox(width: 12),
+              Text(
+                'Continue with email',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

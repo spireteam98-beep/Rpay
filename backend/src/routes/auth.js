@@ -342,7 +342,8 @@ function onboardingState(row) {
 }
 
 /**
- * POST /auth/firebase { idToken } — Apple or Google sign-in through Firebase
+ * POST /auth/firebase { idToken } — Apple, Google or email + password
+ * sign-in through Firebase
  * Authentication. Serves as both signup and login:
  *   1. a user already linked to this Firebase UID signs straight in;
  *   2. otherwise an existing account with the same verified email
@@ -375,7 +376,9 @@ router.post('/firebase', async (req, res, next) => {
         ? 'apple'
         : signInProvider === 'google.com'
           ? 'google'
-          : null;
+          : signInProvider === 'password'
+            ? 'email'
+            : null;
     if (!authMethod) {
       return res.status(401).json({ error: 'Unsupported sign-in provider' });
     }
@@ -383,7 +386,12 @@ router.post('/firebase', async (req, res, next) => {
     const firebaseUid = claims.sub;
     const cleanEmail = normalizeEmail(claims.email);
     if (!cleanEmail || claims.email_verified !== true) {
-      return res.status(400).json({ error: 'Your Apple or Google account needs a verified email address' });
+      return res.status(400).json({
+        error:
+          authMethod === 'email'
+            ? 'Verify your email address first — open the link we emailed you'
+            : 'Your Apple or Google account needs a verified email address',
+      });
     }
 
     const userColumns = `id, full_name, first_name, last_name, email, phone, pin_hash,

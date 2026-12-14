@@ -231,6 +231,9 @@ class AuthField extends StatelessWidget {
   final String? errorText;
   final TextInputAction? action;
   final List<String>? autofillHints;
+  final bool obscureText;
+  final Widget? suffix;
+  final ValueChanged<String>? onSubmitted;
 
   const AuthField({
     super.key,
@@ -243,6 +246,9 @@ class AuthField extends StatelessWidget {
     this.errorText,
     this.action,
     this.autofillHints,
+    this.obscureText = false,
+    this.suffix,
+    this.onSubmitted,
   });
 
   @override
@@ -269,6 +275,10 @@ class AuthField extends StatelessWidget {
           textCapitalization: capitalization,
           textInputAction: action,
           autofillHints: autofillHints,
+          obscureText: obscureText,
+          autocorrect: !obscureText,
+          enableSuggestions: !obscureText,
+          onSubmitted: onSubmitted,
           style: const TextStyle(
             color: Colors.white,
             fontSize: 16,
@@ -281,6 +291,7 @@ class AuthField extends StatelessWidget {
             filled: true,
             fillColor: BybitPalette.surface,
             prefixIcon: prefix,
+            suffixIcon: suffix,
             errorText: errorText,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
