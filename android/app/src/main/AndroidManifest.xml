@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Face / fingerprint unlock (local_auth) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Fareenn tap cards: the phone reads/writes NFC cards (POS + linking) -->
+    <uses-permission android:name="android.permission.NFC"/>
+    <uses-feature android:name="android.hardware.nfc" android:required="false"/>
     <application
-        android:label="Wayaki"
+        android:label="Fareenn"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
