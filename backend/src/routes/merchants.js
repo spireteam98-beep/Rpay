@@ -5,6 +5,7 @@ const ledger = require('../services/ledger');
 const compliance = require('../services/compliance');
 const config = require('../config');
 const accounts = require('../services/accounts');
+const merchantPay = require('../services/merchantPay');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -427,79 +428,20 @@ router.post('/pay/:tillNumber', async (req, res, next) => {
     }
 
     await client.query('BEGIN');
-    const merchant = (
-      await client.query(
-        `SELECT id, owner_id, name FROM merchants
-          WHERE till_number = $1 AND status = 'ACTIVE'`,
-        [req.params.tillNumber],
-      )
-    ).rows[0];
-    if (!merchant) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Merchant not found' });
-    }
-    if (merchant.owner_id === req.userId) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Cannot pay your own till' });
-    }
-
-    const amountUsd = compliance.toUsd(amount, currency);
-    const limit = await compliance.checkUserLimit(
-      client,
-      req.userId,
-      amountUsd,
-      `Merchant payment to ${merchant.name}`,
-    );
-    if (!limit.allowed) {
-      await client.query('ROLLBACK');
-      return res.status(403).json({ error: 'Payment requires compliance review' });
-    }
-
-    const column = balanceColumn(currency);
-    const payer = (
-      await client.query(`SELECT ${column} AS balance FROM users WHERE id = $1 FOR UPDATE`, [
-        req.userId,
-      ])
-    ).rows[0];
-    if (Number(payer.balance) < amount) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: `Not enough ${currency} balance` });
-    }
-
-    await client.query(`UPDATE users SET ${column} = ${column} - $1 WHERE id = $2`, [
+    const result = await merchantPay.payMerchantTill(client, {
+      payerId: req.userId,
+      tillNumber: req.params.tillNumber,
+      currency,
       amount,
-      req.userId,
-    ]);
-    // Sales land in the Business account, not the owner's wallet.
-    await accounts.creditMerchant(client, merchant.id, currency, amount);
-    const payment = await client.query(
-      `INSERT INTO merchant_payments (merchant_id, payer_id, currency, amount)
-       VALUES ($1,$2,$3,$4)
-       RETURNING *`,
-      [merchant.id, req.userId, currency, amount],
-    );
-
-    await ledger.postWithClient(
-      client,
-      req.userId,
-      { title: `Paid ${merchant.name}`, rail: 'Merchant QR' },
-      [
-        { accountName: `Customer ${currency} wallet`, direction: 'debit', amountUsd, memo: merchant.id },
-        { accountName: 'Merchant settlement clearing', direction: 'credit', amountUsd, memo: payment.rows[0].id },
-      ],
-    );
-    await ledger.postWithClient(
-      client,
-      merchant.owner_id,
-      { title: `Merchant sale: ${merchant.name}`, rail: 'Merchant QR' },
-      [
-        { accountName: 'Merchant settlement clearing', direction: 'debit', amountUsd, memo: payment.rows[0].id },
-        { accountName: `Customer ${currency} wallet`, direction: 'credit', amountUsd, memo: merchant.id },
-      ],
-    );
+    });
+    if (result.error) {
+      await client.query('ROLLBACK');
+      return res.status(result.status).json({ error: result.error });
+    }
     await client.query('COMMIT');
+    merchantPay.notifyMerchantSale(result.merchant, { amount, currency });
 
-    res.status(201).json({ payment: payment.rows[0] });
+    res.status(201).json({ payment: result.payment });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
     next(err);

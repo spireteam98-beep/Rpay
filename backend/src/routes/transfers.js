@@ -5,6 +5,7 @@ const ledger = require('../services/ledger');
 const compliance = require('../services/compliance');
 const notify = require('../services/notify');
 const { resolveUserByIdentifier } = require('../services/users');
+const merchantPay = require('../services/merchantPay');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -52,8 +53,35 @@ router.post('/', async (req, res, next) => {
     // Email, phone, @username or Fareenn ID — same lookup as messages/follows.
     const receiver = await resolveUserByIdentifier(client, req.body?.recipient, 'id, full_name');
     if (!receiver) {
+      // Not a person — maybe a merchant till number typed into Send / Pay
+      // (the Pay button opens the Send screen). Pay the business instead of
+      // failing with "Recipient not found".
+      const till = await merchantPay.findActiveMerchantByTill(client, recipient);
+      if (till) {
+        const paid = await merchantPay.payMerchantTill(client, {
+          payerId: req.userId,
+          tillNumber: recipient,
+          currency,
+          amount,
+        });
+        if (paid.error) {
+          await client.query('ROLLBACK');
+          return res.status(paid.status).json({ error: paid.error });
+        }
+        await client.query('COMMIT');
+        merchantPay.notifyMerchantSale(paid.merchant, { amount, currency });
+        return res.status(201).json({
+          transfer: { id: paid.payment.id, kind: 'merchant_payment' },
+          payment: paid.payment,
+          merchant: { name: paid.merchant.name, tillNumber: paid.merchant.till_number },
+        });
+      }
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Recipient not found' });
+      return res.status(404).json({
+        error:
+          'No Fareenn account or business matches that. Check the email, phone, ' +
+          'Fareenn ID or till number.',
+      });
     }
     if (receiver.id === req.userId) {
       await client.query('ROLLBACK');
