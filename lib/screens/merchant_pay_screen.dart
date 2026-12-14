@@ -1,0 +1,454 @@
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../services/api_service.dart';
+import '../widgets/bybit_wallet_ui.dart';
+import '../widgets/kash_widgets.dart' show kashRoute;
+import '../widgets/polish.dart';
+import '../widgets/touch_scale.dart';
+import 'pay_merchant_screen.dart';
+
+/// Till numbers are 6 digits (see merchants.till_number).
+const int kTillLength = 6;
+
+/// Reads a till number out of a scanned merchant QR code. Fareenn merchant
+/// QR codes hold the payment link (`https://fareenn.com/app/?pay=TILL`, see
+/// merchant_screen.dart paymentLink); a bare 6-digit till also works.
+/// Returns null for anything else.
+String? tillFromQrValue(String? raw) {
+  final value = (raw ?? '').trim();
+  if (value.isEmpty) return null;
+  final digits = RegExp(r'^\d{6}$');
+  if (digits.hasMatch(value)) return value;
+  final uri = Uri.tryParse(value);
+  if (uri == null) return null;
+  final till = uri.queryParameters['pay'] ?? uri.queryParameters['till'];
+  if (till != null && digits.hasMatch(till.trim())) return till.trim();
+  return null;
+}
+
+/// The red Pay button: pay a business by scanning its QR code or by typing
+/// its 6-digit till number. Both end on [PayMerchantScreen] (merchant name,
+/// amount, PIN).
+class MerchantPayScreen extends StatefulWidget {
+  const MerchantPayScreen({super.key});
+
+  @override
+  State<MerchantPayScreen> createState() => _MerchantPayScreenState();
+}
+
+class _MerchantPayScreenState extends State<MerchantPayScreen> {
+  final _tillController = TextEditingController();
+  bool _showTillEntry = false;
+  bool _looking = false;
+  Map<String, dynamic>? _merchant;
+  String? _lookupError;
+
+  @override
+  void dispose() {
+    _tillController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanQr() async {
+    final till = await Navigator.of(
+      context,
+    ).push<String>(kashRoute(const MerchantQrScanScreen()));
+    if (till == null || !mounted) return;
+    _openPay(till);
+  }
+
+  void _openPay(String till, {Map<String, dynamic>? merchant}) {
+    Navigator.of(context).pushReplacement(
+      kashRoute(PayMerchantScreen(tillNumber: till, initialMerchant: merchant)),
+    );
+  }
+
+  Future<void> _onTillChanged(String value) async {
+    setState(() {
+      _merchant = null;
+      _lookupError = null;
+    });
+    if (value.length != kTillLength) return;
+    // All 6 digits in: drop the keypad so the merchant name and Continue
+    // are visible.
+    FocusScope.of(context).unfocus();
+    setState(() => _looking = true);
+    final merchant = await ApiService.merchantByTill(value);
+    if (!mounted || _tillController.text != value) return;
+    setState(() {
+      _looking = false;
+      _merchant = merchant;
+      _lookupError =
+          merchant == null
+              ? 'No active business has till number $value.'
+              : null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: BybitPalette.bg,
+      appBar: const BybitSubHeader('Pay merchant'),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'How do you want to pay?',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                "Scan the business's Fareenn QR code, or enter its till number.",
+                style: TextStyle(color: BybitPalette.muted, fontSize: 13.5),
+              ),
+              const SizedBox(height: 20),
+              _OptionCard(
+                icon: Icons.qr_code_scanner_rounded,
+                title: 'Scan QR code',
+                subtitle: 'Use the camera, or upload a photo of the QR code',
+                onTap: _scanQr,
+              ),
+              const SizedBox(height: 12),
+              _OptionCard(
+                icon: Icons.dialpad_rounded,
+                title: 'Enter till number',
+                subtitle: 'The 6-digit number shown by the business',
+                selected: _showTillEntry,
+                onTap: () => setState(() => _showTillEntry = true),
+              ),
+              if (_showTillEntry) ...[
+                const SizedBox(height: 20),
+                BybitTextField(
+                  label: 'Till number',
+                  hint: '6 digits',
+                  icon: Icons.storefront_rounded,
+                  controller: _tillController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(kTillLength),
+                  ],
+                  errorText: _lookupError,
+                  onChanged: _onTillChanged,
+                ),
+                const SizedBox(height: 14),
+                if (_looking)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(8),
+                      child: CircularProgressIndicator(
+                        color: BybitPalette.accent,
+                      ),
+                    ),
+                  )
+                else if (_merchant != null)
+                  _MerchantFound(merchant: _merchant!),
+                const SizedBox(height: 20),
+                BybitPrimaryButton(
+                  label: 'Continue',
+                  enabled: _merchant != null && !_looking,
+                  onTap:
+                      () => _openPay(_tillController.text, merchant: _merchant),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool selected;
+
+  const _OptionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: title,
+      child: TouchScale(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: BybitPalette.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? BybitPalette.accent : const Color(0xFF2C2C2E),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: BybitPalette.surface2,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: BybitPalette.accent, size: 23),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: BybitPalette.muted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: BybitPalette.muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MerchantFound extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  const _MerchantFound({required this.merchant});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = merchant['name'] as String? ?? 'Business';
+    final type = merchant['business_type'] as String?;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BybitPalette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: BybitPalette.accent.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.verified_rounded, color: BybitPalette.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (type != null && type.isNotEmpty)
+                  Text(
+                    type,
+                    style: const TextStyle(
+                      color: BybitPalette.muted,
+                      fontSize: 12.5,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Camera QR scanner with an "Upload from photos" option. Pops with the
+/// till number of a Fareenn merchant QR code.
+class MerchantQrScanScreen extends StatefulWidget {
+  const MerchantQrScanScreen({super.key});
+
+  @override
+  State<MerchantQrScanScreen> createState() => _MerchantQrScanScreenState();
+}
+
+class _MerchantQrScanScreenState extends State<MerchantQrScanScreen> {
+  final _controller = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+    detectionSpeed: DetectionSpeed.noDuplicates,
+  );
+  bool _done = false;
+  bool _analyzing = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleValues(Iterable<String?> values) {
+    if (_done) return;
+    for (final value in values) {
+      final till = tillFromQrValue(value);
+      if (till != null) {
+        _done = true;
+        HapticFeedback.mediumImpact();
+        Navigator.of(context).pop(till);
+        return;
+      }
+    }
+    BybitToast.error(context, "That isn't a Fareenn merchant QR code.");
+  }
+
+  Future<void> _uploadPhoto() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) return;
+    setState(() => _analyzing = true);
+    try {
+      final capture = await _controller.analyzeImage(
+        picked.path,
+        formats: const [BarcodeFormat.qrCode],
+      );
+      if (!mounted) return;
+      final values = capture?.barcodes.map((b) => b.rawValue) ?? const [];
+      if (values.isEmpty) {
+        BybitToast.error(context, 'No QR code found in that photo.');
+      } else {
+        _handleValues(values);
+      }
+    } catch (err) {
+      debugPrint('[Pay] QR photo analysis failed: $err');
+      if (mounted) BybitToast.error(context, 'Could not read that photo.');
+    } finally {
+      if (mounted) setState(() => _analyzing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: const BybitSubHeader('Scan QR code'),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: MobileScanner(
+              controller: _controller,
+              onDetect:
+                  (capture) =>
+                      _handleValues(capture.barcodes.map((b) => b.rawValue)),
+              errorBuilder:
+                  (context, error) => const _CameraUnavailable(),
+            ),
+          ),
+          // Aiming frame, only while the camera works (otherwise the
+          // "camera not available" message sits there instead).
+          ValueListenableBuilder<MobileScannerState>(
+            valueListenable: _controller,
+            builder:
+                (context, state, _) =>
+                    state.error != null
+                        ? const SizedBox.shrink()
+                        : Center(
+                          child: Container(
+                            width: 250,
+                            height: 250,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: Colors.white, width: 3),
+                            ),
+                          ),
+                        ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 28,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    "Point the camera at the business's QR code",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  BybitPrimaryButton(
+                    label: _analyzing ? 'Reading photo...' : 'Upload from photos',
+                    enabled: !_analyzing,
+                    onTap: _uploadPhoto,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CameraUnavailable extends StatelessWidget {
+  const _CameraUnavailable();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text(
+            'Camera not available. Allow camera access in Settings, or upload '
+            'a photo of the QR code below.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: BybitPalette.muted, fontSize: 14),
+          ),
+        ),
+      ),
+    );
+  }
+}

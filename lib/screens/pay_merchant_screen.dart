@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/api_service.dart';
 import '../state/kash_app_state.dart';
 import '../widgets/bybit_wallet_ui.dart';
+import '../widgets/pin_verification_sheet.dart';
 import '../widgets/polish.dart';
 
 /// Reached by scanning a merchant's QR code or opening their payment link
@@ -14,7 +15,16 @@ import '../widgets/polish.dart';
 /// asking for an amount.
 class PayMerchantScreen extends StatefulWidget {
   final String tillNumber;
-  const PayMerchantScreen({super.key, required this.tillNumber});
+
+  /// Already looked up (e.g. by the till-number entry), so it isn't
+  /// fetched twice.
+  final Map<String, dynamic>? initialMerchant;
+
+  const PayMerchantScreen({
+    super.key,
+    required this.tillNumber,
+    this.initialMerchant,
+  });
 
   @override
   State<PayMerchantScreen> createState() => _PayMerchantScreenState();
@@ -24,14 +34,20 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
   bool _loading = true;
   Map<String, dynamic>? _merchant;
   final _amountController = TextEditingController();
-  String _currency = 'KES';
+  // Most wallets hold USD (the demo account too); KES is one tap away.
+  String _currency = 'USD';
   bool _paying = false;
   bool _paid = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.initialMerchant != null) {
+      _merchant = widget.initialMerchant;
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -55,6 +71,9 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
       BybitToast.error(context, 'Enter a positive amount');
       return;
     }
+    FocusScope.of(context).unfocus();
+    // Same transaction-PIN gate as Send: no money leaves without it.
+    if (!await confirmWithPin(context) || !mounted) return;
     setState(() => _paying = true);
     try {
       await ApiService.payMerchantTill(
@@ -89,7 +108,7 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      'Business ID ${widget.tillNumber} was not found or is not active.',
+                      'Till number ${widget.tillNumber} was not found or is not active.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: BybitPalette.muted),
                     ),
@@ -149,7 +168,7 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'ID ${widget.tillNumber}',
+                      'Till ${widget.tillNumber}',
                       style: const TextStyle(
                         color: BybitPalette.muted,
                         fontSize: 12.5,
@@ -208,17 +227,17 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
                         ),
                         items: const [
                           DropdownMenuItem(
-                            value: 'KES',
-                            child: Center(child: Text('KES')),
-                          ),
-                          DropdownMenuItem(
                             value: 'USD',
                             child: Center(child: Text('USD')),
+                          ),
+                          DropdownMenuItem(
+                            value: 'KES',
+                            child: Center(child: Text('KES')),
                           ),
                         ],
                         onChanged:
                             (value) =>
-                                setState(() => _currency = value ?? 'KES'),
+                                setState(() => _currency = value ?? 'USD'),
                       ),
                     ),
                   ),

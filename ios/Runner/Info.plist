@@ -45,11 +45,11 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>Fareenn uses Bluetooth to take and make phone-to-phone tap payments with nearby phones.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Fareenn needs camera access to scan your ID and take a selfie during identity verification.</string>
+	<string>Fareenn uses the camera to scan merchant QR codes when you pay, and to scan your ID and take a selfie during identity verification.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Fareenn uses Face ID to unlock the app and approve payments.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Fareenn needs photo library access only when you choose an image to provide transaction proof.</string>
+	<string>Fareenn opens your photos only when you choose an image: a merchant QR code to pay, or a picture as transaction proof.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

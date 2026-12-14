@@ -6,7 +6,7 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart';
 import 'home_dashboard_screen.dart';
 import 'market_screen.dart';
-import 'send_money_screen.dart';
+import 'merchant_pay_screen.dart';
 import 'trading_screen.dart';
 import '../constants/features.dart';
 import 'wallet_screen.dart';
@@ -62,7 +62,9 @@ class _MainNavigationState extends State<MainNavigation> {
 
   void _openPay() {
     HapticFeedback.mediumImpact();
-    Navigator.of(context).push(kashRoute(const SendMoneyScreen()));
+    // Pay = pay a business (QR code or till number). Sending to a person
+    // stays on Home > Send.
+    Navigator.of(context).push(kashRoute(const MerchantPayScreen()));
   }
 
   @override
