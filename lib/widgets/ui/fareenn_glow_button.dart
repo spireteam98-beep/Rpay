@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
-class WayakiGlowButton extends StatefulWidget {
+class FareennGlowButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool isLoading;
   final bool isPrimary;
 
-  const WayakiGlowButton({
+  const FareennGlowButton({
     super.key,
     required this.label,
     this.onPressed,
@@ -18,10 +18,10 @@ class WayakiGlowButton extends StatefulWidget {
   });
 
   @override
-  State<WayakiGlowButton> createState() => _WayakiGlowButtonState();
+  State<FareennGlowButton> createState() => _FareennGlowButtonState();
 }
 
-class _WayakiGlowButtonState extends State<WayakiGlowButton> with SingleTickerProviderStateMixin {
+class _FareennGlowButtonState extends State<FareennGlowButton> with SingleTickerProviderStateMixin {
   bool _isHovered = false;
   bool _isPressed = false;
 

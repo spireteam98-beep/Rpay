@@ -1,4 +1,4 @@
-# Wayaki Landing Page Sitemap
+# Fareenn Landing Page Sitemap
 
 ## Global navigation
 
@@ -17,7 +17,7 @@
   - Mission
   - Roadmap
   - Team
-- Primary CTA: Join Wayaki
+- Primary CTA: Join Fareenn
 
 ## Homepage narrative
 
@@ -26,9 +26,9 @@
 3. Category proof - 40M+ diaspora, $100B+ sent home, 5-12% legacy fees, 1-5 day settlement
 4. Problem manifesto - why sending money home still feels stuck in the past
 5. Three-product platform
-   - Wayaki E-Wallet
+   - Fareenn E-Wallet
    - Cross-Border Remittance
-   - Wayaki Prepaid Card (planned)
+   - Fareenn Prepaid Card (planned)
 6. Technology layer - one orchestration platform connecting funding, compliance, FX, payout and ledger
 7. Corridor experience - Canada/EU to Somalia, Kenya and Ethiopia
 8. Mobile-money network - EVC Plus, Zaad, M-Pesa and telebirr

@@ -159,7 +159,7 @@ router.get('/fx-offers', async (req, res, next) => {
 
 /**
  * KES-sourced M-Pesa (phone) and M-Pesa Till withdrawals go straight to
- * Paystack — no approval step, same as Wayaki-to-Wayaki P2P transfers
+ * Paystack — no approval step, same as Fareenn-to-Fareenn P2P transfers
  * (routes/transfers.js), gated by balance plus the same KYC-tier daily
  * limit check P2P already uses instead of a human review. That's reliable
  * because Paystack top-ups are the only thing that actually fund
@@ -334,14 +334,14 @@ router.post('/withdrawals', async (req, res, next) => {
             tillNumber: phone,
             amountKes,
             reference,
-            reason: `Wayaki ${rail} withdrawal`,
+            reason: `Fareenn ${rail} withdrawal`,
           })
         : await payoutToMpesa({
             name: user.full_name,
             phone,
             amountKes,
             reference,
-            reason: `Wayaki ${rail} withdrawal`,
+            reason: `Fareenn ${rail} withdrawal`,
           });
       const status = transfer.status === 'otp' ? 'PENDING_OTP' : 'PROCESSING';
       await pool.query(

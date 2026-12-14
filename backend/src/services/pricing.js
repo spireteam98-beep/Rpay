@@ -3,9 +3,9 @@ const config = require('../config');
 /**
  * Agent-withdrawal fee bands — mirrors Safaricom M-Pesa's published tariff
  * for "Withdrawal from M-PESA Agent" (KES), since that's the transaction
- * Wayaki's agent-assisted withdrawal is directly analogous to. Deposits stay
+ * Fareenn's agent-assisted withdrawal is directly analogous to. Deposits stay
  * free to the customer (M-Pesa's "All Deposits FREE" policy) — the agent's
- * deposit commission is a Wayaki-funded incentive instead, see agents.js.
+ * deposit commission is a Fareenn-funded incentive instead, see agents.js.
  */
 const WITHDRAWAL_FEE_BANDS_KES = [
   { max: 100, fee: 11 },
@@ -28,7 +28,7 @@ const MIN_WITHDRAWAL_KES = 50;
 const MAX_WITHDRAWAL_KES = 250000;
 
 // Share of the withdrawal fee the agent keeps for providing the cash/float
-// — the remainder is Wayaki's take. Shared between routes/agents.js
+// — the remainder is Fareenn's take. Shared between routes/agents.js
 // (in-person withdrawals) and routes/mobileMoney.js (the remote
 // agent-fulfilled M-Pesa/Till queue for USD-sourced sends).
 const WITHDRAWAL_AGENT_FEE_SHARE = 0.7;

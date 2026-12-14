@@ -5,7 +5,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "assets" / "images" / "wayaki_logo.png"
+SOURCE = ROOT / "assets" / "images" / "fareenn_logo.png"
 
 
 def create_icon(size: int, safe_scale: float = 0.70) -> Image.Image:
@@ -54,7 +54,7 @@ def create_icon(size: int, safe_scale: float = 0.70) -> Image.Image:
 
     bounds = mask.getbbox()
     if bounds is None:
-        raise RuntimeError("Could not locate the Wayaki W mark in the official logo.")
+        raise RuntimeError("Could not locate the Fareenn W mark in the official logo.")
 
     mark_rgb = Image.new("RGB", left_area.size, "#050506")
     mark_rgb.paste(left_area, mask=mask)
@@ -73,9 +73,9 @@ def save_png(path: Path, size: int, safe_scale: float = 0.70) -> None:
 
 
 save_png(ROOT / "landing" / "favicon.png", 64)
-save_png(ROOT / "landing" / "assets" / "wayaki-icon-180.png", 180)
-save_png(ROOT / "landing" / "assets" / "wayaki-icon-192.png", 192)
-save_png(ROOT / "landing" / "assets" / "wayaki-icon-512.png", 512)
+save_png(ROOT / "landing" / "assets" / "fareenn-icon-180.png", 180)
+save_png(ROOT / "landing" / "assets" / "fareenn-icon-192.png", 192)
+save_png(ROOT / "landing" / "assets" / "fareenn-icon-512.png", 512)
 
 save_png(ROOT / "web" / "favicon.png", 64)
 save_png(ROOT / "web" / "icons" / "Icon-192.png", 192)
@@ -95,4 +95,4 @@ ico_source.save(
     sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
 )
 
-print("Generated Wayaki web icons from", SOURCE)
+print("Generated Fareenn web icons from", SOURCE)

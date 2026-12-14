@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// WAYAKI design system — "Neon Glass"
+/// FAREENN design system — "Neon Glass"
 /// Deep-black surfaces, neon-lime hero accents, soft glass cards,
 /// pill geometry and calm typography. Inspired by Revolut <18.
 class AppTheme {

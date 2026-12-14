@@ -4,10 +4,10 @@ import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/kash_widgets.dart';
 import '../../constants/app_theme.dart';
-import '../../widgets/ui/wayaki_glow_button.dart';
-import '../../widgets/ui/wayaki_glass_input.dart';
-import '../../widgets/ui/wayaki_glass_card.dart';
-import '../../widgets/ui/wayaki_background_glow.dart';
+import '../../widgets/ui/fareenn_glow_button.dart';
+import '../../widgets/ui/fareenn_glass_input.dart';
+import '../../widgets/ui/fareenn_glass_card.dart';
+import '../../widgets/ui/fareenn_background_glow.dart';
 import '../main_navigation.dart';
 import 'login_otp_screen.dart';
 
@@ -119,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
       extendBodyBehindAppBar: true,
-      body: WayakiBackgroundGlow(
+      body: FareennBackgroundGlow(
         child: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -151,14 +151,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 40),
-              WayakiGlassCard(
+              FareennGlassCard(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Email Address', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
-                    WayakiGlassInput(
+                    FareennGlassInput(
                       hintText: 'you@example.com',
                       prefixIcon: Icons.alternate_email_rounded,
                       keyboardType: TextInputType.emailAddress,
@@ -167,14 +167,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 20),
                     const Text('Password', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
-                    WayakiGlassInput(
+                    FareennGlassInput(
                       hintText: 'Your password',
                       prefixIcon: Icons.lock_outline_rounded,
                       obscureText: true,
                       controller: _passwordController,
                     ),
                     const SizedBox(height: 32),
-                    WayakiGlowButton(
+                    FareennGlowButton(
                       label: _sending ? 'Please wait…' : 'Log in',
                       isLoading: _sending,
                       onPressed: _sending ? null : _handlePasswordLogin,

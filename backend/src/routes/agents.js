@@ -16,13 +16,13 @@ const router = express.Router();
 router.use(requireAuth);
 
 // Deposits are free to the customer (M-Pesa's "All Deposits FREE" policy) —
-// this is a flat Wayaki-funded incentive to reward agents for deposit
+// this is a flat Fareenn-funded incentive to reward agents for deposit
 // volume, not a cut of a customer fee.
 const DEPOSIT_COMMISSION_RATE = 0.01;
 
 // Withdrawals charge the customer the tiered fee in services/pricing.js
 // (mirrors M-Pesa's agent-withdrawal tariff). The agent keeps the bulk of
-// that fee for doing the cash handling; Wayaki keeps the rest.
+// that fee for doing the cash handling; Fareenn keeps the rest.
 const { WITHDRAWAL_AGENT_FEE_SHARE } = pricing;
 
 function cleanCurrency(value) {
@@ -80,7 +80,7 @@ async function resolveActingAgent(client, userId, agentId) {
  * Finds who a new Agent-tier application should be routed to: an ACTIVE
  * Super Agent covering that exact region if one exists, else any ACTIVE
  * Super Agent in the country, else that country's Country Agent, else null
- * (meaning no sponsor exists yet — falls to the Wayaki admin queue).
+ * (meaning no sponsor exists yet — falls to the Fareenn admin queue).
  */
 async function findSponsorForLocation(client, countryCode, region) {
   if (region) {
@@ -225,7 +225,7 @@ router.post('/account/:action(top-up|to-wallet)', async (req, res, next) => {
 });
 
 /**
- * POST /agents — self-serve "become an agent". Every Wayaki user can apply,
+ * POST /agents — self-serve "become an agent". Every Fareenn user can apply,
  * but only once they're fully verified (agents handle other people's cash).
  * The app shares the applicant's location; we resolve the right sponsor
  * (Super Agent for that area, or the country's Country Agent, or nobody yet)
@@ -292,6 +292,7 @@ router.post('/', async (req, res, next) => {
       agent: inserted.rows[0],
       routedTo: sponsor
         ? { tier: sponsor.tier, businessName: sponsor.business_name, agentCode: sponsor.agent_code }
+        // Internal tier code stored in the database (never shown to users).
         : { tier: 'WAYAKI_ADMIN', businessName: 'Fareenn platform team' },
     });
   } catch (err) {
@@ -411,7 +412,7 @@ router.get('/applications', async (req, res, next) => {
  * POST /agents/applications/:id/approve — sponsor approves an application
  * routed to them, granting exactly the products the applicant requested
  * (wants_provide_kes/usd). A sponsor greenlights that this applicant should
- * operate at all; which specific products stay enabled afterward is Wayaki
+ * operate at all; which specific products stay enabled afterward is Fareenn
  * admin's ongoing call via PUT /admin/agents/:id/capabilities.
  */
 router.post('/applications/:id/approve', async (req, res, next) => {
@@ -647,7 +648,7 @@ router.post('/deposits', async (req, res, next) => {
  * services/pricing.js) — same convention M-Pesa uses: the customer receives
  * the full cash amount, and the fee is an additional deduction from their
  * account. The agent keeps most of that fee (WITHDRAWAL_AGENT_FEE_SHARE);
- * the remainder is Wayaki's take, credited implicitly via the "Withdrawal
+ * the remainder is Fareenn's take, credited implicitly via the "Withdrawal
  * fee revenue" ledger leg below (not paid out to any agent).
  */
 router.post('/withdrawals', async (req, res, next) => {
@@ -749,7 +750,7 @@ router.post('/withdrawals', async (req, res, next) => {
 
 /**
  * M-Pesa/Till FX marketplace — agents post their own live KES-per-USD
- * rate (below is Wayaki's Paystack/market rate; the spread they set below
+ * rate (below is Fareenn's Paystack/market rate; the spread they set below
  * that is their margin) instead of Paystack ever being asked to fund a
  * USD-sourced M-Pesa/Till send (Stripe/Waafi money never reaches
  * Paystack's balance, so that was unreliable). Customers browse this list
@@ -823,7 +824,7 @@ router.put('/fx-offer', async (req, res, next) => {
     if (!Number.isFinite(minUsd) || !Number.isFinite(maxUsd) || minUsd <= 0 || maxUsd < minUsd) {
       return res.status(400).json({ error: 'minUsd/maxUsd must be positive with max >= min' });
     }
-    // Sanity guard: an agent fat-fingering a rate wildly off Wayaki's
+    // Sanity guard: an agent fat-fingering a rate wildly off Fareenn's
     // reference rate (e.g. typing 1.29 instead of 129, or 12900) would
     // otherwise sit live in the marketplace and either scam customers or
     // bankrupt the agent's own float.

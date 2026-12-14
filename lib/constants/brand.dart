@@ -11,8 +11,15 @@ const String kSupportEmail = 'info@fareenn.com';
 /// background — sits on the brand red or on black.
 const String kBrandWordmarkAsset = 'assets/images/fareenn_wordmark.png';
 
-/// Legacy transaction records may still contain the former brand as a prefix.
-String displayRail(String rail) =>
-    rail == 'Wayaki' || rail.startsWith('Wayaki ')
-        ? rail.replaceFirst('Wayaki', kBrandName)
-        : rail;
+/// Transactions saved before the rename may still carry the former brand
+/// name ('Wayaki') as the rail. Shown as Fareenn so users never see it.
+const String _legacyBrand = 'Wayaki';
+
+String displayRail(String rail) {
+  for (final prefix in [_legacyBrand, 'Fareenn']) {
+    if (rail == prefix || rail.startsWith('$prefix ')) {
+      return rail.replaceFirst(prefix, kBrandName);
+    }
+  }
+  return rail;
+}

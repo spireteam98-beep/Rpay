@@ -2,13 +2,13 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
-class WayakiGlassCard extends StatelessWidget {
+class FareennGlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double? width;
   final double? height;
 
-  const WayakiGlassCard({
+  const FareennGlassCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(24),

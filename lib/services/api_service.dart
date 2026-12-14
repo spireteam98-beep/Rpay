@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
 
-/// Bridge to the Wayaki backend (backend/ folder — Node + Postgres).
+/// Bridge to the Fareenn backend (backend/ folder — Node + Postgres).
 /// This app requires a live backend session and does not use local sandbox-only mode.
 class ApiService {
   /// Backend URL, overridable at build time with `--dart-define=API_BASE_URL=`.
@@ -462,7 +462,7 @@ class ApiService {
     }
   }
 
-  /// Real Wayaki user-to-user transfer.
+  /// Real Fareenn user-to-user transfer.
   static Future<Map<String, dynamic>> createP2pTransfer({
     required String recipient,
     required String currency,
@@ -1311,7 +1311,7 @@ class ApiService {
 
   // ── Agent ────────────────────────────────────────────────────────
 
-  /// Registers the current user as a Wayaki agent. Sits PENDING_REVIEW
+  /// Registers the current user as a Fareenn agent. Sits PENDING_REVIEW
   /// until a location-matched sponsor or admin approves it.
   static Future<Map<String, dynamic>> registerAgent({
     required String businessName,
@@ -2513,7 +2513,7 @@ class ApiService {
   }
 
   /// Sets which identifier (phone, email, or a chosen username) this user
-  /// hands out to receive money from other Wayaki users.
+  /// hands out to receive money from other Fareenn users.
   static Future<void> setWalletId({
     required String type,
     String? username,

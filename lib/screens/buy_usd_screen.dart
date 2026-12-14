@@ -7,7 +7,7 @@ import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
 import 'usd_topup_order_detail_screen.dart';
 
-/// Buy USD with real KES via a Wayaki agent — Binance-P2P style: pick an
+/// Buy USD with real KES via a Fareenn agent — Binance-P2P style: pick an
 /// agent's live rate, send them KES directly, upload proof, they release
 /// the USD to your wallet once confirmed.
 class BuyUsdScreen extends StatefulWidget {

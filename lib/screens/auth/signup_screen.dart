@@ -2,10 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../services/api_service.dart';
 import '../../constants/app_theme.dart';
-import '../../widgets/ui/wayaki_glow_button.dart';
-import '../../widgets/ui/wayaki_glass_input.dart';
-import '../../widgets/ui/wayaki_glass_card.dart';
-import '../../widgets/ui/wayaki_background_glow.dart';
+import '../../widgets/ui/fareenn_glow_button.dart';
+import '../../widgets/ui/fareenn_glass_input.dart';
+import '../../widgets/ui/fareenn_glass_card.dart';
+import '../../widgets/ui/fareenn_background_glow.dart';
 import '../../widgets/touch_scale.dart';
 
 /// Frictionless onboarding: Collects only the email address, then sends a code
@@ -65,7 +65,7 @@ class _SignupScreenState extends State<SignupScreen> {
         ),
       ),
       extendBodyBehindAppBar: true,
-      body: WayakiBackgroundGlow(
+      body: FareennBackgroundGlow(
         child: SafeArea(
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
@@ -77,21 +77,21 @@ class _SignupScreenState extends State<SignupScreen> {
                   "What's your email?",
                   'Enter your email to get started. You can complete your profile later in the app.',
                 ),
-                WayakiGlassCard(
+                FareennGlassCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text('Email address', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 8),
-                      WayakiGlassInput(
+                      FareennGlassInput(
                         hintText: 'you@example.com',
                         prefixIcon: Icons.alternate_email_rounded,
                         keyboardType: TextInputType.emailAddress,
                         controller: _emailController,
                       ),
                       const SizedBox(height: 28),
-                      WayakiGlowButton(
+                      FareennGlowButton(
                         label: _submitting ? 'Sending code…' : 'Get Code',
                         isLoading: _submitting,
                         onPressed: _submitting ? null : _handleSubmit,

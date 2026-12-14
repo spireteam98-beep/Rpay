@@ -1,7 +1,7 @@
 {
-  "name": "wayaki-api",
+  "name": "fareenn-api",
   "version": "0.1.0",
-  "description": "Wayaki backend — auth, ledger, custodial crypto (testnet-first)",
+  "description": "Fareenn backend — auth, ledger, custodial crypto (testnet-first)",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

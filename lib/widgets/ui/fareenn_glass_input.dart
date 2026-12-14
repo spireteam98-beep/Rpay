@@ -2,7 +2,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
-class WayakiGlassInput extends StatefulWidget {
+class FareennGlassInput extends StatefulWidget {
   final TextEditingController? controller;
   final String hintText;
   final IconData? prefixIcon;
@@ -11,7 +11,7 @@ class WayakiGlassInput extends StatefulWidget {
   final TextInputType keyboardType;
   final void Function(String)? onChanged;
 
-  const WayakiGlassInput({
+  const FareennGlassInput({
     super.key,
     this.controller,
     required this.hintText,
@@ -23,10 +23,10 @@ class WayakiGlassInput extends StatefulWidget {
   });
 
   @override
-  State<WayakiGlassInput> createState() => _WayakiGlassInputState();
+  State<FareennGlassInput> createState() => _FareennGlassInputState();
 }
 
-class _WayakiGlassInputState extends State<WayakiGlassInput> {
+class _FareennGlassInputState extends State<FareennGlassInput> {
   final FocusNode _focusNode = FocusNode();
   bool _isFocused = false;
 

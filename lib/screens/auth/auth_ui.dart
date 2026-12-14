@@ -6,8 +6,8 @@ import '../../widgets/bybit_wallet_ui.dart';
 import '../../widgets/touch_scale.dart';
 
 /// Faint dot lattice used over red brand surfaces (header texture).
-class WayakiDotGrid extends CustomPainter {
-  const WayakiDotGrid();
+class FareennDotGrid extends CustomPainter {
+  const FareennDotGrid();
 
   @override
   void paint(Canvas canvas, Size size) {

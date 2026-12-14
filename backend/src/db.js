@@ -383,7 +383,7 @@ async function migrate() {
   `);
 
   // Agent revenue-sharing expansion: agents also earn for onboarding
-  // merchants (not just customers) and — once the Wayaki Card ships — for
+  // merchants (not just customers) and — once the Fareenn Card ships — for
   // card issuance ('merchant_onboarding'/'card_issuance' added to the
   // canonical kind check above). 'merchant_onboarding' mirrors the existing
   // customer 'onboarding' flow (see merchants.js referredByAgent).
@@ -397,7 +397,7 @@ async function migrate() {
   // to begin with, so no extra restriction is needed there). An agent can
   // have cashiers scoped to deposit/withdraw only — no recruiting, no
   // override-commission visibility, no agent settings. Both are existing
-  // Wayaki users added by the owner, same convention as agents.js recruit.
+  // Fareenn users added by the owner, same convention as agents.js recruit.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS merchant_staff (
       id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -660,7 +660,7 @@ async function migrate() {
   `);
 
   // Reverse-direction marketplace: agent provides USD (credits the
-  // customer's Wayaki wallet), customer provides real KES. Real Binance-P2P
+  // customer's Fareenn wallet), customer provides real KES. Real Binance-P2P
   // escrow semantics: the agent's USD is reserved (debited into escrow) the
   // moment the order is created — not just checked-and-debited at the end —
   // so a customer who starts paying is guaranteed the USD is actually

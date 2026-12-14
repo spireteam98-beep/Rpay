@@ -2,10 +2,10 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../../constants/app_theme.dart';
 
-class WayakiBackgroundGlow extends StatelessWidget {
+class FareennBackgroundGlow extends StatelessWidget {
   final Widget child;
 
-  const WayakiBackgroundGlow({super.key, required this.child});
+  const FareennBackgroundGlow({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {

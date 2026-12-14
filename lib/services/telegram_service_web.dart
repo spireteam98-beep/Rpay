@@ -78,7 +78,7 @@ class TelegramService {
 
   /// Matches Telegram's chrome (header + background) to the app's own dark
   /// theme so the Mini App doesn't flash Telegram's default white chrome
-  /// around Wayaki's UI.
+  /// around Fareenn's UI.
   static void applyDarkChrome({
     required String headerColorHex,
     required String backgroundColorHex,

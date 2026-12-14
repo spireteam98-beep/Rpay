@@ -21,11 +21,11 @@ app.use(
 // server even when everything is fine, since this is an API-only backend
 // with no root page. /health remains the real status endpoint.
 app.get('/', (_req, res) =>
-  res.json({ ok: true, service: 'wayaki-api', health: '/health' }),
+  res.json({ ok: true, service: 'fareenn-api', health: '/health' }),
 );
 
 app.get('/health', (_req, res) =>
-  res.json({ ok: true, network: config.network, service: 'wayaki-api' }),
+  res.json({ ok: true, network: config.network, service: 'fareenn-api' }),
 );
 
 // GET /app/version?platform=android&build=12 — the app's force-update
@@ -69,7 +69,7 @@ app.use((err, _req, res, _next) => {
 migrate()
   .then(() => {
     app.listen(config.port, () => {
-      console.log(`\nWayaki API listening on http://localhost:${config.port}`);
+      console.log(`\nFareenn API listening on http://localhost:${config.port}`);
       console.log(`Network: ${config.network} — custody: HD wallet (BIP44)\n`);
     });
   })

@@ -2,19 +2,19 @@ import 'dart:js_interop';
 
 /// Web build: bindings to the PWA install helpers defined in web/index.html.
 
-@JS('window.wayakiCanPrompt')
-external bool? get _wayakiCanPrompt;
+@JS('window.fareennCanPrompt')
+external bool? get _fareennCanPrompt;
 
-@JS('window.wayakiPromptInstall')
+@JS('window.fareennPromptInstall')
 external JSPromise<JSBoolean> _promptInstall();
 
-@JS('window.wayakiIsIOSSafari')
+@JS('window.fareennIsIOSSafari')
 external JSBoolean _isIOSSafari();
 
-@JS('window.wayakiIsStandalone')
+@JS('window.fareennIsStandalone')
 external JSBoolean _isStandalone();
 
-bool pwaCanPrompt() => _wayakiCanPrompt == true;
+bool pwaCanPrompt() => _fareennCanPrompt == true;
 
 Future<bool> pwaPromptInstall() async => (await _promptInstall().toDart).toDart;
 

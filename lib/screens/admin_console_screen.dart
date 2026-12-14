@@ -285,7 +285,7 @@ class AdminConsoleBody extends StatelessWidget {
 
 double _num(dynamic value) => double.tryParse(value?.toString() ?? '') ?? 0;
 
-/// Total custodial funds Wayaki is holding across every wallet, broken
+/// Total custodial funds Fareenn is holding across every wallet, broken
 /// down by customer/agent/merchant — see backend routes/admin.js GET
 /// /platform-balance for how each bucket is computed.
 class _PlatformBalanceCard extends StatefulWidget {

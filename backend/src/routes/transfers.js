@@ -108,6 +108,8 @@ router.post('/', async (req, res, next) => {
       { title: `Sent ${currency} to ${receiver.full_name}`, rail: 'Fareenn P2P' },
       [
         { accountName: `Customer ${currency} wallet`, direction: 'debit', amountUsd, memo },
+        // Ledger account name kept from before the rename: existing ledger
+        // rows use it, so changing it would split the account's history.
         { accountName: 'Wayaki transfer clearing', direction: 'credit', amountUsd, memo: transfer.rows[0].id },
       ],
     );

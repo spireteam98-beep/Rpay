@@ -77,7 +77,7 @@ form.addEventListener("submit", (event) => {
     formNote.textContent = "Enter a valid email address to continue.";
     return;
   }
-  formNote.textContent = "Opening your secure Wayaki signup…";
+  formNote.textContent = "Opening your secure Fareenn signup…";
   prefetchApp();
   appTransition.classList.add("show");
   const dest = `/app/#/?screen=email_verify&email=${encodeURIComponent(email.toLowerCase())}`;

@@ -8,7 +8,7 @@ import '../widgets/touch_scale.dart';
 /// FX-marketplace direction they've been granted (see routes/agents.js PUT
 /// /fx-offer and the can_provide_kes/usd capability flags). Each direction
 /// is its own margin — no separate fee is charged to the customer, so the
-/// rate is deliberately shown next to Wayaki's reference rate to make the
+/// rate is deliberately shown next to Fareenn's reference rate to make the
 /// spread visible while setting it.
 class AgentFxRateScreen extends StatefulWidget {
   const AgentFxRateScreen({super.key});

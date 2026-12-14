@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
-/// Wayaki USD and Wayaki KES (M-Pesa) are the two real, currently-accepted
+/// Fareenn USD and Fareenn KES (M-Pesa) are the two real, currently-accepted
 /// currency accounts — everything shown on the wallet screen. Crypto custody
-/// and the virtual bank account exist as sub-accounts under the same Wayaki
+/// and the virtual bank account exist as sub-accounts under the same Fareenn
 /// account for later phases (Binance custody, IBAN banking) but stay out of
 /// the account list/UI until those are actually ready to use.
 enum KashAccountType { walletUsd, walletKes, crypto, bank }

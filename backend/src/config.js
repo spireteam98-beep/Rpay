@@ -117,7 +117,7 @@ const config = {
   testMerchantEmails: (process.env.TEST_MERCHANT_EMAILS ?? 'wirenext8@gmail.com')
     .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
 
-  // Wayaki Mobile Agent — the "brain" behind the dedicated-phone
+  // Fareenn Mobile Agent — the "brain" behind the dedicated-phone
   // automation app in ../RQ. Not required for the wallet API to run; the
   // /mobile-agent routes just error clearly if this is unset.
   anthropicApiKey: (process.env.ANTHROPIC_API_KEY || '').trim(),
@@ -146,6 +146,7 @@ const config = {
   // Application Default Credentials — Cloud Run's runtime service account
   // already has Editor on this project, so no separate key file is needed
   // in production; local dev needs `gcloud auth application-default login`.
+  // Existing storage bucket name; renaming it would lose stored avatars.
   avatarBucket: (process.env.AVATAR_BUCKET || 'wayaki-avatars').trim(),
 
   // TESTING MODE: approve every new customer's KYC automatically (and let

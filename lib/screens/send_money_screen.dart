@@ -25,7 +25,7 @@ class SendMoneyScreen extends StatefulWidget {
 
 class _SendMoneyScreenState extends State<SendMoneyScreen> {
   late KashAccountType _sourceType;
-  String _rail = 'Wayaki';
+  String _rail = 'Fareenn';
   final TextEditingController _recipientController = TextEditingController();
   final TextEditingController _amountController = TextEditingController(
     text: '0.00',
@@ -141,7 +141,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
               const SizedBox(height: 10),
               _channelList(),
               const SizedBox(height: 16),
-              if (_rail == 'Wayaki' && appState.frequentRecipients.isNotEmpty) ...[
+              if (_rail == 'Fareenn' && appState.frequentRecipients.isNotEmpty) ...[
                 _frequentRecipientsRow(appState),
                 const SizedBox(height: 12),
               ],
@@ -247,7 +247,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   /// Amount input with the source currency picker inline on the same row —
   /// tapping the pill cycles between the visible accounts (there are only
-  /// two: Wayaki USD and Wayaki KES) instead of opening a whole picker.
+  /// two: Fareenn USD and Fareenn KES) instead of opening a whole picker.
   Widget _amountCurrencyRow(KashAppState appState, KashAccount source) {
     return BybitCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -324,12 +324,12 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     final next = accounts[(index + 1) % accounts.length];
     setState(() {
       _sourceType = next.type;
-      _rail = 'Wayaki';
+      _rail = 'Fareenn';
     });
     _maybeLoadOffers();
   }
 
-  /// Wayaki-to-Wayaki transfer is always available. M-Pesa/Till cash-out is
+  /// Fareenn-to-Fareenn transfer is always available. M-Pesa/Till cash-out is
   /// too, from either wallet — the payout draws from Paystack's real
   /// account balance regardless of which gateway funded the customer's USD
   /// wallet (Stripe, Waafi, or Paystack itself). If Paystack's own balance
@@ -338,7 +338,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   /// funded is an operator responsibility, not something enforced here.
   Widget _channelList() {
     const channels = [
-      _ChannelOption('Wayaki', Icons.account_balance_wallet_rounded),
+      _ChannelOption('Fareenn', Icons.account_balance_wallet_rounded),
       _ChannelOption('M-Pesa', Icons.phone_iphone_rounded),
       _ChannelOption('M-Pesa Till', Icons.storefront_outlined),
     ];

@@ -243,7 +243,7 @@ class KashAppState extends ChangeNotifier {
   // ── Getters ─────────────────────────────────────────────────────
   List<KashAccount> get accounts => List.unmodifiable(_accounts);
 
-  /// The accounts actually shown in the app — Wayaki USD always, plus any
+  /// The accounts actually shown in the app — Fareenn USD always, plus any
   /// other currency (KES today, more later) the user has added via
   /// [addCurrency]. Crypto custody and the virtual bank account stay in
   /// [_accounts] (kept in sync in the background) but are hidden from the
@@ -454,7 +454,7 @@ class KashAppState extends ChangeNotifier {
       return const TransferResult.failure('Add a recipient before review.');
     }
 
-    if (ApiService.hasSession && rail == 'Wayaki') {
+    if (ApiService.hasSession && rail == 'Fareenn') {
       try {
         final response = await ApiService.createP2pTransfer(
           recipient: recipient.trim(),
@@ -650,7 +650,7 @@ class KashAppState extends ChangeNotifier {
     );
   }
 
-  /// Converts between the user's own Wayaki USD and Wayaki KES wallets at
+  /// Converts between the user's own Fareenn USD and Fareenn KES wallets at
   /// the backend's fixed rate — the "intentionally convert to USD" bridge.
   /// Requires a live session; there's no offline/local simulation of this
   /// since the rate and the ledger posting both live on the backend.
@@ -689,7 +689,7 @@ class KashAppState extends ChangeNotifier {
 
   double transferFee(String rail) {
     switch (rail) {
-      case 'Wayaki':
+      case 'Fareenn':
         return 0;
       // No fee for now — the real Paystack payout (services/paystackTransfers.js)
       // doesn't deduct one either. Left at 0 until an admin-configurable fee
@@ -738,7 +738,7 @@ class KashAppState extends ChangeNotifier {
         id: id,
         postedAt: postedAt,
         title: tx['title']?.toString() ?? 'Ledger transaction',
-        rail: tx['rail']?.toString() ?? 'Wayaki',
+        rail: tx['rail']?.toString() ?? 'Fareenn',
         status: tx['status']?.toString() ?? 'Posted',
         entries: entries,
       );

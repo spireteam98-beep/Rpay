@@ -17,7 +17,7 @@ async function ownAgentRow(client, userId) {
 /**
  * Reverse side of the FX marketplace (routes/agents.js / mobileMoney.js
  * handle AGENT_PROVIDES_KES): here the agent provides USD — credits the
- * customer's Wayaki wallet — in exchange for real KES the customer sends
+ * customer's Fareenn wallet — in exchange for real KES the customer sends
  * the agent directly (M-Pesa/cash), outside the app. Modeled on Binance
  * P2P's actual escrow mechanics: the seller's asset (here, the agent's USD)
  * is reserved the moment the order is created, not just checked-and-debited

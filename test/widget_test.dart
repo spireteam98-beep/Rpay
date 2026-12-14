@@ -8,10 +8,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:wayaki/main.dart';
+import 'package:fareenn/main.dart';
 
 void main() {
-  testWidgets('Wayaki opens on onboarding', (WidgetTester tester) async {
+  testWidgets('Fareenn opens on onboarding', (WidgetTester tester) async {
     await tester.pumpWidget(const CryptoExchangeApp());
 
     expect(find.text('All your money. One app.'), findsOneWidget);
@@ -25,7 +25,7 @@ void main() {
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Join Wayaki'), findsOneWidget);
+    expect(find.text('Join Fareenn'), findsOneWidget);
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -68,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Move money anywhere'), findsOneWidget);
-    expect(find.text('Wayaki'), findsOneWidget);
+    expect(find.text('Fareenn'), findsOneWidget);
 
     await tester.enterText(find.byType(EditableText).first, '@amina');
     await tester.ensureVisible(find.text('Review transfer'));
@@ -77,7 +77,7 @@ void main() {
 
     expect(find.text('Transfer queued'), findsOneWidget);
     expect(
-      find.text('\$50.00 transfer queued through Wayaki.'),
+      find.text('\$50.00 transfer queued through Fareenn.'),
       findsOneWidget,
     );
 

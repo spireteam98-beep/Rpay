@@ -15,7 +15,7 @@ const { payoutToMpesa, payoutToTill } = require('../services/paystackTransfers')
 // Flat commissions for onboarding events that aren't sized by transaction
 // amount — customer onboarding ($1) already existed in auth.js; merchant
 // onboarding pays more since a merchant drives recurring transaction volume.
-// card_issuance is plumbed in ahead of the Wayaki Card feature shipping.
+// card_issuance is plumbed in ahead of the Fareenn Card feature shipping.
 const MERCHANT_ONBOARDING_COMMISSION_USD = 5;
 
 const router = express.Router();
@@ -743,7 +743,7 @@ router.get('/commissions/summary', async (_req, res, next) => {
 });
 
 /**
- * GET /admin/platform-balance — total custodial balance Wayaki is holding,
+ * GET /admin/platform-balance — total custodial balance Fareenn is holding,
  * broken down by customers / agents / merchants. Every balance lives on
  * users.usd_balance/kes_balance regardless of role — agents and merchants
  * are users too, referenced by agents.user_id / merchants.owner_id — so
@@ -1279,14 +1279,14 @@ router.post('/mobile-money/:id/complete-withdrawal', async (req, res, next) => {
             tillNumber: movement.phone,
             amountKes: Number(movement.amount_kes),
             reference,
-            reason: `Wayaki ${movement.rail} withdrawal`,
+            reason: `Fareenn ${movement.rail} withdrawal`,
           })
         : await payoutToMpesa({
             name: movement.full_name,
             phone: movement.phone,
             amountKes: Number(movement.amount_kes),
             reference,
-            reason: `Wayaki ${movement.rail} withdrawal`,
+            reason: `Fareenn ${movement.rail} withdrawal`,
           });
     } catch (err) {
       return res.status(502).json({ error: `Paystack transfer failed: ${err.message}` });

@@ -41,7 +41,7 @@ New-Item -ItemType Directory 'build\web' | Out-Null
 Move-Item 'build\web-app-tmp' 'build\web\app'
 
 Step 'Copying landing page into build\web root...'
-Copy-Item 'landing\index.html', 'landing\wayaki.css', 'landing\wayaki.js', 'landing\favicon.png', 'landing\favicon.ico' 'build\web\'
+Copy-Item 'landing\index.html', 'landing\fareenn.css', 'landing\fareenn.js', 'landing\favicon.png', 'landing\favicon.ico' 'build\web\'
 New-Item -ItemType Directory 'build\web\assets' | Out-Null
 Copy-Item 'landing\assets\*' 'build\web\assets\'
 

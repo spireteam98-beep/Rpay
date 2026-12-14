@@ -361,7 +361,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     return Container(
       color: BybitPalette.accent,
       child: CustomPaint(
-        painter: const WayakiDotGrid(),
+        painter: const FareennDotGrid(),
         child: Padding(
           padding: EdgeInsets.only(top: top + 66 + 22, bottom: 100),
           child: _center(

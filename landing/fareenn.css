@@ -299,7 +299,7 @@ h2 { font-size: clamp(58px, 7vw, 104px); line-height: .9; font-weight: 650; }
 .coin-stack span { animation: coinBob 4.8s ease-in-out infinite; }
 .coin-stack span:nth-child(2) { animation-delay: -.8s; }
 .coin-stack span:nth-child(3) { animation-delay: -1.6s; }
-.wayaki-card {
+.fareenn-card {
   position: absolute; right: 36px; bottom: 35px; width: min(390px, calc(100% - 72px));
   aspect-ratio: 1.586; padding: 25px; overflow: hidden; border: 1px solid rgba(255,255,255,.34);
   border-radius: 26px; background:
@@ -309,18 +309,18 @@ h2 { font-size: clamp(58px, 7vw, 104px); line-height: .9; font-weight: 650; }
   color: white; box-shadow: 0 28px 65px rgba(22,8,45,.45), inset 0 1px 0 rgba(255,255,255,.42);
   transform: rotate(-4deg); transition: transform .35s cubic-bezier(.2,.8,.2,1);
 }
-.wayaki-card:hover { transform: rotate(-1deg) translateY(-7px); }
-.wayaki-card::after { content: ""; position: absolute; width: 230px; height: 230px; right: -110px; top: -120px; border: 1px solid rgba(255,255,255,.24); border-radius: 50%; box-shadow: 0 0 0 28px rgba(255,255,255,.035), 0 0 0 58px rgba(255,255,255,.02); }
-.wayaki-card-top, .wayaki-card-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; }
+.fareenn-card:hover { transform: rotate(-1deg) translateY(-7px); }
+.fareenn-card::after { content: ""; position: absolute; width: 230px; height: 230px; right: -110px; top: -120px; border: 1px solid rgba(255,255,255,.24); border-radius: 50%; box-shadow: 0 0 0 28px rgba(255,255,255,.035), 0 0 0 58px rgba(255,255,255,.02); }
+.fareenn-card-top, .fareenn-card-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; }
 .card-brand { display: flex; align-items: center; gap: 8px; font: 700 18px/1 "Space Grotesk"; }
 .card-brand b { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px; background: var(--lime); color: #080a03; font-size: 12px; }
 .contactless { transform: rotate(90deg); font-weight: 700; letter-spacing: -3px; opacity: .85; }
 .card-chip { width: 44px; height: 33px; margin-top: 34px; border-radius: 8px; background: linear-gradient(135deg, #f6e8a3, #c59c37); box-shadow: inset 0 0 0 1px rgba(0,0,0,.16); }
 .card-digits { margin-top: 20px; font: 600 18px/1 "Space Grotesk"; letter-spacing: .12em; }
-.wayaki-card-bottom { margin-top: 18px; }
-.wayaki-card-bottom > span { display: grid; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
-.wayaki-card-bottom small { color: rgba(255,255,255,.55); font-size: 7px; }
-.wayaki-card-bottom strong { font: 800 12px/1 "Space Grotesk"; letter-spacing: .12em; }
+.fareenn-card-bottom { margin-top: 18px; }
+.fareenn-card-bottom > span { display: grid; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.fareenn-card-bottom small { color: rgba(255,255,255,.55); font-size: 7px; }
+.fareenn-card-bottom strong { font: 800 12px/1 "Space Grotesk"; letter-spacing: .12em; }
 .security-list { align-self: center; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 420px; }
 .security-list p { margin: 0; padding: 17px; border: 1px solid #333; border-radius: 16px; color: #ddd; }
 .security-list span { color: var(--lime); }
@@ -502,7 +502,7 @@ h2 { font-size: clamp(58px, 7vw, 104px); line-height: .9; font-weight: 650; }
   .feature-card, .feature-card.wide { grid-column: auto; min-height: 510px; padding: 30px; }
   .feature-card h3 { font-size: 43px; }
   .card-number { margin-bottom: 42px; }
-  .wayaki-card { right: 24px; bottom: 27px; width: calc(100% - 48px); padding: 21px; }
+  .fareenn-card { right: 24px; bottom: 27px; width: calc(100% - 48px); padding: 21px; }
   .card-chip { margin-top: 24px; }
   .security-list { grid-template-columns: 1fr; }
   .reach-section { padding: 80px 0; }

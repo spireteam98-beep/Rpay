@@ -13,7 +13,7 @@ import 'pin_setup_screen.dart';
 enum _WalletIdOption { phone, email, username }
 
 /// New signup step: lets the user pick which identifier they hand out to
-/// receive money from other Wayaki users — their phone number, their email,
+/// receive money from other Fareenn users — their phone number, their email,
 /// or a custom handle. Runs right after email verification and before the
 /// transaction PIN is set.
 class WalletIdSetupScreen extends StatefulWidget {
