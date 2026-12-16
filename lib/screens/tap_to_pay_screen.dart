@@ -5,16 +5,17 @@ import '../services/api_service.dart';
 import '../services/sound_service.dart';
 import '../services/tap_pay_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
+import '../widgets/pin_verification_sheet.dart';
 import '../widgets/touch_scale.dart';
 import '../widgets/kash_widgets.dart' show kashRoute;
 import 'receipt_screen.dart';
 
-enum _Stage { searching, paying, done, failed }
+enum _Stage { searching, checking, confirm, paying, done, failed }
 
-/// Customer side of phone-to-phone tap: while this screen is open the phone
-/// looks for a Fareenn merchant phone held against it, and pays the amount
-/// the merchant entered straight from the customer's wallet (their default
-/// Fareenn virtual card).
+/// Customer side of phone-to-phone tap: the phone reads the Fareenn
+/// merchant phone held against it over NFC (the merchant's Android phone
+/// acts as the tag, see TapHceService.kt), shows who is asking and how
+/// much, asks for the PIN, and pays from the customer's Fareenn wallet.
 class TapToPayScreen extends StatefulWidget {
   const TapToPayScreen({super.key});
 
@@ -26,6 +27,10 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
   _Stage _stage = _Stage.searching;
   String? _error;
   Map<String, dynamic>? _receipt;
+
+  /// The merchant phone's request: code, then {merchant, amount, currency}.
+  String? _code;
+  Map<String, dynamic>? _request;
 
   @override
   void initState() {
@@ -57,8 +62,39 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
       );
       if (!mounted) return;
       HapticFeedback.mediumImpact();
-      setState(() => _stage = _Stage.paying);
-      final receipt = await ApiService.tapPay(code);
+      setState(() => _stage = _Stage.checking);
+      final request = await ApiService.tapLookup(code);
+      if (!mounted) return;
+      setState(() {
+        _code = code;
+        _request = request;
+        _stage = _Stage.confirm;
+      });
+    } on TapPayException catch (e) {
+      if (e.message == 'Cancelled.') {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      _fail(e.message);
+    } on ApiException catch (e) {
+      _fail(e.message);
+    } catch (_) {
+      _fail('Could not read the payment request. Try again.');
+    }
+  }
+
+  Future<void> _pay() async {
+    final code = _code;
+    final request = _request;
+    if (code == null || request == null) return;
+    if (!await confirmWithPin(context) || !mounted) return;
+    setState(() => _stage = _Stage.paying);
+    try {
+      final receipt = await ApiService.tapPay(
+        code,
+        amount: (request['amount'] as num?)?.toDouble(),
+        currency: request['currency'] as String?,
+      );
       HapticFeedback.heavyImpact();
       SoundService.paymentSuccess();
       if (mounted) {
@@ -67,8 +103,6 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
           _stage = _Stage.done;
         });
       }
-    } on TapPayException catch (e) {
-      _fail(e.message);
     } on ApiException catch (e) {
       _fail(e.message);
     } catch (_) {
@@ -95,7 +129,9 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           child: switch (_stage) {
             _Stage.searching => _searchingView(),
-            _Stage.paying => _payingView(),
+            _Stage.checking => _payingView('Checking…'),
+            _Stage.confirm => _confirmView(),
+            _Stage.paying => _payingView('Paying…'),
             _Stage.done => _doneView(),
             _Stage.failed => _failedView(),
           },
@@ -134,7 +170,7 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Put the back of your phone against theirs.\nThe amount they entered is paid from your\nFareenn wallet as soon as the phones touch.',
+          'Put the top of your phone against the back of\ntheirs. You will see the amount and confirm\nwith your PIN before anything is paid.',
           textAlign: TextAlign.center,
           style: TextStyle(color: BybitPalette.muted, fontSize: 14.5, height: 1.45),
         ),
@@ -153,11 +189,62 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
     );
   }
 
-  Widget _payingView() {
-    return const Column(
+  Widget _confirmView() {
+    final r = _request ?? const {};
+    final amount = (r['amount'] as num?)?.toStringAsFixed(2) ?? '';
+    final merchant = r['merchant'] as String? ?? 'Merchant';
+    return Column(
       children: [
-        Spacer(),
-        SizedBox(
+        const Spacer(),
+        Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: BybitPalette.accent.withAlpha(30),
+          ),
+          child: const Icon(
+            Icons.storefront_rounded,
+            color: BybitPalette.accent,
+            size: 48,
+          ),
+        ),
+        const SizedBox(height: 22),
+        Text(
+          merchant,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          '${r['currency'] ?? ''} $amount',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 34,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Paid from your Fareenn wallet',
+          style: TextStyle(color: BybitPalette.muted, fontSize: 14.5),
+        ),
+        const Spacer(),
+        BybitPrimaryButton(label: 'Pay $merchant', onTap: _pay),
+        _textButton('Cancel', () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+
+  Widget _payingView(String label) {
+    return Column(
+      children: [
+        const Spacer(),
+        const SizedBox(
           width: 56,
           height: 56,
           child: CircularProgressIndicator(
@@ -165,21 +252,21 @@ class _TapToPayScreenState extends State<TapToPayScreen> {
             color: BybitPalette.accent,
           ),
         ),
-        SizedBox(height: 24),
+        const SizedBox(height: 24),
         Text(
-          'Paying…',
-          style: TextStyle(
+          label,
+          style: const TextStyle(
             color: Colors.white,
             fontSize: 19,
             fontWeight: FontWeight.w700,
           ),
         ),
-        SizedBox(height: 6),
-        Text(
+        const SizedBox(height: 6),
+        const Text(
           'Keep the app open.',
           style: TextStyle(color: BybitPalette.muted, fontSize: 14.5),
         ),
-        Spacer(),
+        const Spacer(),
       ],
     );
   }

@@ -26,3 +26,13 @@ bool get cryptoFeaturesEnabled =>
 /// KYC review). Hidden for now; the code, Report/Block included, stays in
 /// place. Build with `--dart-define=CHAT_FEATURES=true` to bring it back.
 bool get chatFeaturesEnabled => const bool.fromEnvironment('CHAT_FEATURES');
+
+/// Paying by tapping a merchant's phone (NFC; the merchant's Android phone
+/// acts as the tag). Shown on the Pay screen on iPhone and Android, even
+/// where the other card features are hidden. Override at build time with
+/// `--dart-define=TAP_TO_PAY=true` or `=false`.
+bool get tapToPayEnabled {
+  const forced = String.fromEnvironment('TAP_TO_PAY');
+  if (forced.isNotEmpty) return forced == 'true';
+  return !kIsWeb;
+}

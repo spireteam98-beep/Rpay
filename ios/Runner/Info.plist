@@ -39,11 +39,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NFCReaderUsageDescription</key>
-	<string>Fareenn uses NFC to read Fareenn tap cards.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Fareenn uses Bluetooth to take and make phone-to-phone tap payments with nearby phones.</string>
-	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Fareenn uses Bluetooth to take and make phone-to-phone tap payments with nearby phones.</string>
+	<string>Fareenn uses NFC when you tap your phone on a merchant's phone to pay, and to read Fareenn tap cards.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Fareenn uses the camera to scan merchant QR codes when you pay, and to scan your ID and take a selfie during identity verification.</string>
 	<key>NSFaceIDUsageDescription</key>

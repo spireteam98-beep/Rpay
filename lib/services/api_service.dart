@@ -1002,7 +1002,7 @@ class ApiService {
       (await _authedGetJson('cards/nfc/receipts/$id'))['receipt']
           as Map<String, dynamic>;
 
-  // ── Phone-to-phone tap to pay (Bluetooth) ─────────────────────────
+  // ── Phone-to-phone tap to pay (NFC) ───────────────────────────────
 
   static Future<Map<String, dynamic>> _tapPost(
     String path,
@@ -1035,7 +1035,7 @@ class ApiService {
   }
 
   /// Merchant: opens a tap session ({id, code, amount, currency, status,
-  /// expiresAt}). The code is advertised over Bluetooth.
+  /// expiresAt}). The phone then answers NFC with the code (TapHceService).
   static Future<Map<String, dynamic>> tapStartSession({
     required String merchantId,
     required double amount,
@@ -1057,10 +1057,25 @@ class ApiService {
   static Future<void> tapCancel(String id) =>
       _tapPost('sessions/$id/cancel', const {});
 
-  /// Customer: pays the merchant session found over Bluetooth from their
-  /// Fareenn wallet. Returns the receipt.
-  static Future<Map<String, dynamic>> tapPay(String code) async =>
-      (await _tapPost('pay', {'code': code}))['receipt']
+  /// Customer: who is asking and how much ({merchant, amount, currency,
+  /// expiresAt}) for the merchant phone just tapped, before paying.
+  static Future<Map<String, dynamic>> tapLookup(String code) async =>
+      (await _authedGetJson('cards/tap/code/$code'))['request']
+          as Map<String, dynamic>;
+
+  /// Customer: pays the merchant session read over NFC from their Fareenn
+  /// wallet. With [amount]/[currency] (what the app showed), the server
+  /// refuses a request that no longer matches. Returns the receipt.
+  static Future<Map<String, dynamic>> tapPay(
+    String code, {
+    double? amount,
+    String? currency,
+  }) async =>
+      (await _tapPost('pay', {
+            'code': code,
+            if (amount != null) 'amount': amount,
+            if (currency != null) 'currency': currency,
+          }))['receipt']
           as Map<String, dynamic>;
 
   // ── In-app notification inbox ─────────────────────────────────────

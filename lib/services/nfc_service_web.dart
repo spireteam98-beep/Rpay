@@ -53,6 +53,13 @@ class NfcService {
     }
   }
 
+  /// Tap to pay (reading a merchant phone) is phone-app only.
+  static Future<String> readLink({
+    required String prompt,
+    required String done,
+    Duration timeout = const Duration(seconds: 60),
+  }) => Future.error(const NfcException('Tap to pay needs the Fareenn phone app.'));
+
   static void stop() {
     try {
       _stop();

@@ -4,6 +4,8 @@
     <!-- Fareenn tap cards: the phone reads/writes NFC cards (POS + linking) -->
     <uses-permission android:name="android.permission.NFC"/>
     <uses-feature android:name="android.hardware.nfc" android:required="false"/>
+    <!-- Phone-to-phone tap to pay: a merchant phone answers as an NFC tag -->
+    <uses-feature android:name="android.hardware.nfc.hce" android:required="false"/>
     <application
         android:label="Fareenn"
         android:name="${applicationName}"
@@ -30,6 +32,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Phone-to-phone tap to pay, merchant side (TapHceService.kt) -->
+        <service
+            android:name=".TapHceService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/tap_hce_service"/>
+        </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

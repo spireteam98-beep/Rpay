@@ -112,6 +112,54 @@ class NfcService {
     );
   }
 
+  /// Reads the first link on an NFC tag (no card ID needed). Used by Tap to
+  /// pay, where the "tag" is a merchant's Android phone (TapHceService.kt).
+  static Future<String> readLink({
+    required String prompt,
+    required String done,
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    await _ensureAvailable();
+    final result = Completer<String>();
+    await NfcManager.instance.startSession(
+      pollingOptions: Platform.isIOS
+          ? {NfcPollingOption.iso14443}
+          : NfcPollingOption.values.toSet(),
+      alertMessage: prompt,
+      onError: _onError(result),
+      onDiscovered: (NfcTag tag) async {
+        String? failure;
+        try {
+          final ndef = Ndef.from(tag);
+          final msg = ndef == null ? null : (ndef.cachedMessage ?? await ndef.read());
+          final link = _firstLink(msg);
+          if (link.isEmpty) {
+            throw const NfcException(
+              "That isn't a Fareenn merchant phone. Ask the merchant to start "
+              'the payment on their phone, then tap again.',
+            );
+          }
+          if (!result.isCompleted) result.complete(link);
+        } on NfcException catch (e) {
+          failure = e.message;
+          if (!result.isCompleted) result.completeError(e);
+        } catch (_) {
+          failure = 'The phones moved apart too soon. Hold them still together.';
+          if (!result.isCompleted) result.completeError(NfcException(failure));
+        } finally {
+          await _finish(ok: done, error: failure);
+        }
+      },
+    );
+    return result.future.timeout(
+      timeout,
+      onTimeout: () {
+        stop();
+        throw const NfcException('No card detected. Try again.');
+      },
+    );
+  }
+
   static Future<void> writeUrl(
     String url, {
     Duration timeout = const Duration(seconds: 40),

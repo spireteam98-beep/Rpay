@@ -3,12 +3,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../constants/features.dart';
 import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart' show kashRoute;
 import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
 import 'pay_merchant_screen.dart';
+import 'tap_to_pay_screen.dart';
 
 /// Till numbers are 6 digits (see merchants.till_number).
 const int kTillLength = 6;
@@ -109,9 +111,11 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                "Scan the business's Fareenn QR code, or enter its till number.",
-                style: TextStyle(color: BybitPalette.muted, fontSize: 13.5),
+              Text(
+                tapToPayEnabled
+                    ? "Scan the business's QR code, enter its till number, or tap its phone."
+                    : "Scan the business's Fareenn QR code, or enter its till number.",
+                style: const TextStyle(color: BybitPalette.muted, fontSize: 13.5),
               ),
               const SizedBox(height: 20),
               _OptionCard(
@@ -128,6 +132,18 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
                 selected: _showTillEntry,
                 onTap: () => setState(() => _showTillEntry = true),
               ),
+              if (tapToPayEnabled) ...[
+                const SizedBox(height: 12),
+                _OptionCard(
+                  icon: Icons.contactless_rounded,
+                  title: "Tap merchant's phone",
+                  subtitle: 'Hold your phone against their Fareenn phone (NFC)',
+                  onTap:
+                      () => Navigator.of(
+                        context,
+                      ).pushReplacement(kashRoute(const TapToPayScreen())),
+                ),
+              ],
               if (_showTillEntry) ...[
                 const SizedBox(height: 20),
                 BybitTextField(

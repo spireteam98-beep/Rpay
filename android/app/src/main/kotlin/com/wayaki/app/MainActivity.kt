@@ -1,6 +1,12 @@
 package com.wayaki.app
 
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.nfc.NdefMessage
+import android.nfc.NdefRecord
+import android.nfc.NfcAdapter
+import android.nfc.cardemulation.CardEmulation
 import android.media.MediaPlayer
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,6 +28,57 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // "fareenn/tap_hce": the merchant's Charge screen turns this phone
+        // into an NFC tag holding the payment request (TapHceService).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fareenn/tap_hce")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        val url = call.argument<String>("url")
+                        val adapter = NfcAdapter.getDefaultAdapter(this)
+                        when {
+                            url == null -> result.error("bad_args", "Missing link", null)
+                            adapter == null ||
+                                !packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) ->
+                                result.error("unsupported", "This phone can't take tap payments (no NFC).", null)
+                            !adapter.isEnabled ->
+                                result.error("nfc_off", "Turn on NFC in your phone settings to take tap payments.", null)
+                            else -> {
+                                val message = NdefMessage(arrayOf(NdefRecord.createUri(url)))
+                                TapHceService.setMessage(message.toByteArray())
+                                preferTapService(adapter, true)
+                                result.success(null)
+                            }
+                        }
+                    }
+                    "stop" -> {
+                        TapHceService.setMessage(null)
+                        NfcAdapter.getDefaultAdapter(this)?.let { preferTapService(it, false) }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    // While charging, Fareenn's tag service wins over any other app that
+    // registered the same NFC tag ID on this phone.
+    private fun preferTapService(adapter: NfcAdapter, on: Boolean) {
+        try {
+            val emulation = CardEmulation.getInstance(adapter)
+            if (on) {
+                emulation.setPreferredService(this, ComponentName(this, TapHceService::class.java))
+            } else {
+                emulation.unsetPreferredService(this)
+            }
+        } catch (_: Exception) {
+            // Older phones without a preferred service: the tag still works.
+        }
+    }
+
+    override fun onDestroy() {
+        TapHceService.setMessage(null)
+        super.onDestroy()
     }
 
     // USAGE_MEDIA plays on the music stream, which Android does not mute

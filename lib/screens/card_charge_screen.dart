@@ -42,7 +42,8 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
 
   double get _value => double.tryParse(_amount) ?? 0;
 
-  /// Open phone-to-phone session (Bluetooth), polled until it is paid.
+  /// Open phone-to-phone session (NFC: this phone acts as the tag), polled
+  /// until it is paid.
   String? _sessionId;
   Timer? _poll;
   bool _polling = false;

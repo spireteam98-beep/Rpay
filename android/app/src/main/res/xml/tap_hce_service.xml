@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone-to-phone tap to pay, merchant side (TapHceService): answers as an
+     NFC Forum Type 4 tag (NDEF Tag Application) while a charge is waiting. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/tap_hce_description"
+    android:requireDeviceUnlock="false">
+    <aid-group android:category="other" android:description="@string/tap_hce_description">
+        <aid-filter android:name="D2760000850101"/>
+    </aid-group>
+</host-apdu-service>

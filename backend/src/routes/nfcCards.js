@@ -644,7 +644,47 @@ router.post('/tap/sessions/:id/cancel', async (req, res, next) => {
   }
 });
 
-/** POST /cards/tap/pay { code } — customer side, right after the phones touch. */
+/**
+ * GET /cards/tap/code/:code — customer side, right after the phones touch:
+ * who is asking and for how much, so the customer sees it (and enters
+ * their PIN) before anything is paid. Only open requests are shown.
+ */
+router.get('/tap/code/:code', async (req, res, next) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    if (!/^[0-9A-F]{12}$/.test(code)) return res.status(404).json({ error: 'Hold your phone against the merchant\'s phone again.' });
+    const row = (
+      await pool.query(
+        `SELECT s.*, m.name AS merchant_name, m.status AS merchant_status
+           FROM tap_sessions s JOIN merchants m ON m.id = s.merchant_id
+          WHERE s.code = $1`,
+        [code],
+      )
+    ).rows[0];
+    if (!row || row.status !== 'WAITING' || new Date(row.expires_at) < new Date()) {
+      return res.status(404).json({ error: 'This payment request has ended. Ask the merchant to start again.' });
+    }
+    if (row.merchant_status !== 'ACTIVE') {
+      return res.status(403).json({ error: 'This merchant cannot take payments right now.' });
+    }
+    res.json({
+      request: {
+        merchant: row.merchant_name,
+        amount: Number(row.amount),
+        currency: row.currency,
+        expiresAt: row.expires_at,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /cards/tap/pay { code, amount?, currency? } — customer side, after
+ * the PIN. When the app sends the amount and currency it showed, a request
+ * that no longer matches them is refused instead of paid.
+ */
 router.post('/tap/pay', async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -663,6 +703,15 @@ router.post('/tap/pay', async (req, res, next) => {
       await client.query(`UPDATE tap_sessions SET status = 'EXPIRED' WHERE id = $1`, [session.id]);
       await client.query('COMMIT');
       return res.status(410).json({ error: 'This payment request expired. Ask the merchant to start again.' });
+    }
+    const shownAmount = req.body?.amount;
+    const shownCurrency = req.body?.currency;
+    if (
+      (shownAmount !== undefined && Math.abs(Number(shownAmount) - Number(session.amount)) > 0.001) ||
+      (shownCurrency !== undefined && String(shownCurrency).toUpperCase() !== session.currency)
+    ) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'The amount changed. Tap the merchant\'s phone again.' });
     }
     const merchant = (await client.query('SELECT * FROM merchants WHERE id = $1', [session.merchant_id])).rows[0];
     if (!merchant || merchant.status !== 'ACTIVE') {
