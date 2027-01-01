@@ -8,6 +8,7 @@ import '../models/kash_account.dart';
 import '../models/ledger_entry.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../constants/features.dart';
 
 class TransferResult {
   final bool success;
@@ -199,6 +200,9 @@ class KashAppState extends ChangeNotifier {
               return account;
             case KashAccountType.walletKes:
               return account;
+            case KashAccountType.walletUsdt:
+            case KashAccountType.walletUsdc:
+              return account;
             case KashAccountType.crypto:
               return account;
             case KashAccountType.bank:
@@ -245,6 +249,13 @@ class KashAppState extends ChangeNotifier {
     if (kes > 0) _addedCurrencyTypes.add(KashAccountType.walletKes);
     final cryptoTotal = _asDouble(crypto?['totalUsd']);
     final depositAddress = crypto?['depositAddress'] as String?;
+    // USDT / USDC (1 coin = 1 USD). The server sends balances only, never an
+    // address: customers only ever see their Wallet ID.
+    final coins = hybrid['stablecoins'] as Map<String, dynamic>?;
+    _stablecoinsAvailable = coins?['available'] == true;
+    _stablecoinFeePercent = _asDouble(coins?['feePercent']);
+    final usdt = _asDouble(coins?['USDT']);
+    final usdc = _asDouble(coins?['USDC']);
 
     _accounts =
         _accounts.map((account) {
@@ -256,6 +267,10 @@ class KashAppState extends ChangeNotifier {
                 balanceUsd: kesAsUsd.toDouble(),
                 nativeAmount: kes,
               );
+            case KashAccountType.walletUsdt:
+              return account.copyWith(balanceUsd: usdt, nativeAmount: usdt);
+            case KashAccountType.walletUsdc:
+              return account.copyWith(balanceUsd: usdc, nativeAmount: usdc);
             case KashAccountType.crypto:
               return account.copyWith(
                 balanceUsd: cryptoTotal,
@@ -283,9 +298,36 @@ class KashAppState extends ChangeNotifier {
     _accounts.where(
       (account) =>
           account.isVisible &&
-          (account.isDefaultCurrency || _addedCurrencyTypes.contains(account.type)),
+          (stablecoinAccountTypes.contains(account.type)
+              ? stablecoinsOn
+              : (account.isDefaultCurrency ||
+                  _addedCurrencyTypes.contains(account.type))),
     ),
   );
+
+  /// USDT / USDC shown and usable: built with STABLECOIN_FEATURES and
+  /// switched on by the admin on the server.
+  bool get stablecoinsOn => stablecoinFeaturesEnabled && _stablecoinsAvailable;
+  bool _stablecoinsAvailable = false;
+  double _stablecoinFeePercent = 1;
+
+  /// Fareenn's conversion fee for USDT / USDC, in percent.
+  double get stablecoinFeePercent => _stablecoinFeePercent;
+
+  /// What the customer can spend in [currency] (USD or KES): that wallet
+  /// plus, when it runs short, their USDT / USDC converted behind the
+  /// scenes (after the conversion fee). Mirrors the server's cover rule.
+  double spendableIn(String currency) {
+    final fiat = accountByType(
+      currency == 'KES' ? KashAccountType.walletKes : KashAccountType.walletUsd,
+    ).nativeAmount;
+    if (!stablecoinsOn) return fiat;
+    final coinsUsd =
+        accountByType(KashAccountType.walletUsdt).nativeAmount +
+        accountByType(KashAccountType.walletUsdc).nativeAmount;
+    final net = coinsUsd * (1 - _stablecoinFeePercent / 100);
+    return fiat + (currency == 'KES' ? net * _kesPerUsd : net);
+  }
 
   /// Currencies the user could add but hasn't yet (KES today — any other
   /// non-default currency wallet added to [kashAccounts] later shows up
@@ -294,6 +336,7 @@ class KashAppState extends ChangeNotifier {
     _accounts.where(
       (account) =>
           account.isVisible &&
+          !stablecoinAccountTypes.contains(account.type) &&
           !account.isDefaultCurrency &&
           !_addedCurrencyTypes.contains(account.type),
     ),
@@ -792,7 +835,7 @@ class KashAppState extends ChangeNotifier {
     }
     if (!ApiService.hasSession) {
       return const TransferResult.failure(
-        'Sign in to convert between USD and KES.',
+        'Sign in to convert.',
       );
     }
     try {

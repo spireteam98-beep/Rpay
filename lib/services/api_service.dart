@@ -430,37 +430,6 @@ class ApiService {
     return body;
   }
 
-  // ── Fareenn stablecoins (USDT / USDC, phase 1) ─────────────────
-
-  /// Balances, spread, limits and whether trading is switched on.
-  static Future<Map<String, dynamic>> stablecoinOverview() =>
-      _authedGetJson('stablecoins');
-
-  /// Prices a trade without moving money. For BUY, [amount] is what the
-  /// customer pays in [currency]; for SELL, it is the coins they sell.
-  static Future<Map<String, dynamic>> stablecoinQuote({
-    required String side,
-    required String asset,
-    required String currency,
-    required double amount,
-  }) => _authedPostJson('stablecoins/quote', {
-    'side': side,
-    'asset': asset,
-    'currency': currency,
-    'amount': amount,
-  });
-
-  /// Buys or sells coins. Throws [ApiException] with the server's reason.
-  static Future<Map<String, dynamic>> stablecoinTrade({
-    required String side,
-    required String asset,
-    required String currency,
-    required double amount,
-  }) => _authedPostJson(
-    side == 'BUY' ? 'stablecoins/buy' : 'stablecoins/sell',
-    {'asset': asset, 'currency': currency, 'amount': amount},
-  );
-
   /// Real virtual bank account (account number/name/status); auto-created
   /// on the backend the first time it's requested.
   static Future<Map<String, dynamic>?> bankAccount() async {

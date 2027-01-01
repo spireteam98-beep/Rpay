@@ -674,6 +674,8 @@ async function migrate() {
       created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_stablecoin_trades_user ON stablecoin_trades(user_id, created_at DESC);
+    -- TRUE when converted behind the scenes to cover a payment.
+    ALTER TABLE stablecoin_trades ADD COLUMN IF NOT EXISTS auto BOOLEAN NOT NULL DEFAULT FALSE;
 
     CREATE TABLE IF NOT EXISTS agent_fx_offers (
       id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),

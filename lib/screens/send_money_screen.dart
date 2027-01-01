@@ -120,10 +120,6 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   double get _amountValue => double.tryParse(_amount.text.trim()) ?? 0;
 
-  KashAccount _account(KashAppState s) => s.accountByType(
-    _currency == 'KES' ? KashAccountType.walletKes : KashAccountType.walletUsd,
-  );
-
   String _money(double v, String c) =>
       '$c ${NumberFormat('#,##0.00').format(v)}';
 
@@ -170,7 +166,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   bool _ready(KashAppState s) {
-    if (_amountValue <= 0 || _amountValue > _account(s).nativeAmount) {
+    if (_amountValue <= 0 || _amountValue > s.spendableIn(_currency)) {
       return false;
     }
     return switch (_channel) {
@@ -821,7 +817,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   }
 
   Widget _amountSection(KashAppState s) {
-    final available = _account(s).nativeAmount;
+    // Includes USDT / USDC when switched on (converted behind the scenes).
+    final available = s.spendableIn(_currency);
     final held = s.onHold(_currency);
     final over = _amountValue > available;
     final converts = _recipientCurrency != _currency;

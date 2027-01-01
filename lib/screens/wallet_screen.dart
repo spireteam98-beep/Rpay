@@ -39,7 +39,6 @@ import '../widgets/home_agent_card.dart';
 import '../widgets/activity_tile.dart';
 import 'activity_screen.dart';
 import '../widgets/invite_friends.dart';
-import '../widgets/home_stablecoin_card.dart';
 
 /// Wallet home — red brand header with a dotted texture, then a charcoal
 /// sheet that rises over it holding quick actions, a promo card,
@@ -756,14 +755,6 @@ class _WalletScreenState extends State<WalletScreen> {
           const SizedBox(height: 16),
           _accountCards(context, appState),
           const SizedBox(height: 34),
-          // Fareenn stablecoins (phase 1) - off in normal builds; team test
-          // builds use --dart-define=STABLECOIN_FEATURES=true.
-          if (stablecoinFeaturesEnabled) ...[
-            _sectionHeading('USDT & USDC'),
-            const SizedBox(height: 16),
-            const HomeStablecoinCard(),
-            const SizedBox(height: 34),
-          ],
           _sectionHeading(
             'People',
             action: 'See all',
@@ -2431,10 +2422,21 @@ class _ConvertSheet extends StatefulWidget {
 class _ConvertSheetState extends State<_ConvertSheet> {
   final TextEditingController _amountController = TextEditingController();
   // Starts as USD → KES (the common case: a card/Waafi top-up in USD that
-  // the customer wants to send to M-Pesa). Flips to KES → USD only when the
-  // customer has KES but no USD.
-  late bool _kesToUsd;
+  // the customer wants to send to M-Pesa). Starts KES → USD only when the
+  // customer has KES but no USD. USDT / USDC join the choices when they
+  // are switched on.
+  late String _from;
+  late String _to;
   bool _submitting = false;
+
+  static const _coins = {'USDT', 'USDC'};
+
+  static KashAccountType _typeOf(String c) => switch (c) {
+    'KES' => KashAccountType.walletKes,
+    'USDT' => KashAccountType.walletUsdt,
+    'USDC' => KashAccountType.walletUsdc,
+    _ => KashAccountType.walletUsd,
+  };
 
   @override
   void initState() {
@@ -2442,7 +2444,9 @@ class _ConvertSheetState extends State<_ConvertSheet> {
     final appState = context.read<KashAppState>();
     final usd = appState.accountByType(KashAccountType.walletUsd).nativeAmount;
     final kes = appState.accountByType(KashAccountType.walletKes).nativeAmount;
-    _kesToUsd = usd <= 0 && kes > 0;
+    final kesToUsd = usd <= 0 && kes > 0;
+    _from = kesToUsd ? 'KES' : 'USD';
+    _to = kesToUsd ? 'USD' : 'KES';
     _amountController.addListener(() => setState(() {}));
   }
 
@@ -2452,14 +2456,80 @@ class _ConvertSheetState extends State<_ConvertSheet> {
     super.dispose();
   }
 
+  List<String> _choices(KashAppState s) => [
+    'USD',
+    'KES',
+    if (s.stablecoinsOn) ...['USDT', 'USDC'],
+  ];
+
+  void _pick(bool isFrom, String value) {
+    setState(() {
+      if (isFrom) {
+        if (value == _to) _to = _from;
+        _from = value;
+      } else {
+        if (value == _from) _from = _to;
+        _to = value;
+      }
+      // Coins convert to and from USD / KES only.
+      if (_coins.contains(_from) && _coins.contains(_to)) {
+        if (isFrom) {
+          _to = 'USD';
+        } else {
+          _from = 'USD';
+        }
+      }
+    });
+  }
+
+  Future<void> _choose(BuildContext context, bool isFrom) async {
+    final s = context.read<KashAppState>();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BybitPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder:
+          (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                for (final c in _choices(s))
+                  ListTile(
+                    title: Text(
+                      c,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    subtitle: Text(
+                      s.accountByType(_typeOf(c)).balance,
+                      style: const TextStyle(color: BybitPalette.muted),
+                    ),
+                    trailing:
+                        c == (isFrom ? _from : _to)
+                            ? const Icon(
+                              Icons.check_rounded,
+                              color: BybitPalette.accent,
+                            )
+                            : null,
+                    onTap: () => Navigator.of(ctx).pop(c),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+    );
+    if (picked != null) _pick(isFrom, picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<KashAppState>();
-    final from = _kesToUsd ? 'KES' : 'USD';
-    final to = _kesToUsd ? 'USD' : 'KES';
-    final fromAccount = appState.accountByType(
-      _kesToUsd ? KashAccountType.walletKes : KashAccountType.walletUsd,
-    );
+    final fromAccount = appState.accountByType(_typeOf(_from));
 
     return Padding(
       padding: EdgeInsets.only(
@@ -2487,7 +2557,7 @@ class _ConvertSheetState extends State<_ConvertSheet> {
             ),
             const SizedBox(height: 18),
             const Text(
-              'Convert currency',
+              'Convert',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -2502,12 +2572,21 @@ class _ConvertSheetState extends State<_ConvertSheet> {
             const SizedBox(height: 18),
             Row(
               children: [
-                Expanded(child: _CurrencyPill(label: from)),
+                Expanded(
+                  child: TouchScale(
+                    onTap: _submitting ? null : () => _choose(context, true),
+                    child: _CurrencyPill(label: _from, picker: true),
+                  ),
+                ),
                 TouchScale(
                   onTap:
                       _submitting
                           ? null
-                          : () => setState(() => _kesToUsd = !_kesToUsd),
+                          : () => setState(() {
+                            final f = _from;
+                            _from = _to;
+                            _to = f;
+                          }),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 10),
                     width: 36,
@@ -2524,7 +2603,12 @@ class _ConvertSheetState extends State<_ConvertSheet> {
                     ),
                   ),
                 ),
-                Expanded(child: _CurrencyPill(label: to)),
+                Expanded(
+                  child: TouchScale(
+                    onTap: _submitting ? null : () => _choose(context, false),
+                    child: _CurrencyPill(label: _to, picker: true),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 18),
@@ -2537,7 +2621,7 @@ class _ConvertSheetState extends State<_ConvertSheet> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: BybitPalette.surface2,
-                hintText: 'Amount in $from',
+                hintText: 'Amount in $_from',
                 hintStyle: const TextStyle(color: BybitPalette.muted),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -2550,7 +2634,7 @@ class _ConvertSheetState extends State<_ConvertSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            _preview(appState.kesPerUsd),
+            _preview(appState),
             const SizedBox(height: 20),
             BybitPrimaryButton(
               label: _submitting ? 'Converting…' : 'Convert',
@@ -2563,21 +2647,40 @@ class _ConvertSheetState extends State<_ConvertSheet> {
     );
   }
 
-  /// "You get ≈ KES 12,900.00 · 1 USD = 129 KES", updated as the user types.
-  Widget _preview(double kesPerUsd) {
+  static double _floor2(double v) => (v * 100 + 1e-6).floorToDouble() / 100;
+
+  /// "You get ≈ KES 12,900.00", updated as the user types. Mirrors the
+  /// server's pricing (USD / KES at the fixed rate; USDT / USDC at 1 USD
+  /// less Fareenn's conversion fee).
+  Widget _preview(KashAppState s) {
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
-    final to = _kesToUsd ? 'USD' : 'KES';
-    final converted = _kesToUsd ? amount / kesPerUsd : amount * kesPerUsd;
+    final kesPerUsd = s.kesPerUsd;
+    final fee = s.stablecoinFeePercent / 100;
+    final coinInvolved = _coins.contains(_from) || _coins.contains(_to);
+    double converted;
+    if (_coins.contains(_to)) {
+      final usd = _from == 'KES' ? amount / kesPerUsd : amount;
+      converted = _floor2(usd * (1 - fee));
+    } else if (_coins.contains(_from)) {
+      final net = _floor2(amount * (1 - fee));
+      converted = _to == 'KES' ? _floor2(net * kesPerUsd) : net;
+    } else {
+      converted = _from == 'KES' ? amount / kesPerUsd : amount * kesPerUsd;
+    }
     final rate =
         kesPerUsd == kesPerUsd.roundToDouble()
             ? kesPerUsd.toStringAsFixed(0)
             : kesPerUsd.toStringAsFixed(2);
+    final feeText =
+        s.stablecoinFeePercent == s.stablecoinFeePercent.roundToDouble()
+            ? s.stablecoinFeePercent.toStringAsFixed(0)
+            : s.stablecoinFeePercent.toStringAsFixed(2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (amount > 0)
           Text(
-            'You get $to ${converted.toStringAsFixed(2)}',
+            'You get $_to ${converted.toStringAsFixed(2)}',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 15,
@@ -2586,7 +2689,10 @@ class _ConvertSheetState extends State<_ConvertSheet> {
           ),
         const SizedBox(height: 4),
         Text(
-          'Rate: 1 USD = $rate KES',
+          coinInvolved
+              ? '1 USDT or USDC = 1 USD · Fee $feeText%'
+                  '${_from == 'KES' || _to == 'KES' ? ' · 1 USD = $rate KES' : ''}'
+              : 'Rate: 1 USD = $rate KES',
           style: const TextStyle(color: BybitPalette.muted, fontSize: 13),
         ),
       ],
@@ -2603,8 +2709,8 @@ class _ConvertSheetState extends State<_ConvertSheet> {
     }
     setState(() => _submitting = true);
     final result = await context.read<KashAppState>().convertCurrency(
-      from: _kesToUsd ? 'KES' : 'USD',
-      to: _kesToUsd ? 'USD' : 'KES',
+      from: _from,
+      to: _to,
       amount: amount,
     );
     if (!mounted) return;
@@ -2618,8 +2724,9 @@ class _ConvertSheetState extends State<_ConvertSheet> {
 
 class _CurrencyPill extends StatelessWidget {
   final String label;
+  final bool picker;
 
-  const _CurrencyPill({required this.label});
+  const _CurrencyPill({required this.label, this.picker = false});
 
   @override
   Widget build(BuildContext context) {
@@ -2631,13 +2738,26 @@ class _CurrencyPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF242832)),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 15,
-          fontWeight: FontWeight.w900,
-        ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          if (picker) ...[
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.expand_more_rounded,
+              color: BybitPalette.muted,
+              size: 18,
+            ),
+          ],
+        ],
       ),
     );
   }

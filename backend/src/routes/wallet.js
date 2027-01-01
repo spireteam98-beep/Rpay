@@ -8,6 +8,7 @@ const exchange = require('../services/exchange');
 const config = require('../config');
 const payouts = require('../services/payouts');
 const activity = require('../services/activity');
+const stablecoins = require('../services/stablecoins');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -66,6 +67,8 @@ router.get('/hybrid', async (req, res, next) => {
     });
     const cryptoUsd = holdings.reduce((sum, holding) => sum + holding.valueUsd, 0);
     const kesUsd = Number(user.kes_balance) / config.kesPerUsd;
+    const coins = await stablecoins.overview(pool, req.userId);
+    const coinUsd = coins.assets.reduce((sum, a) => sum + a.usdValue, 0);
 
     res.json({
       fiat: {
@@ -80,7 +83,15 @@ router.get('/hybrid', async (req, res, next) => {
         holdings,
         totalUsd: Number(cryptoUsd.toFixed(2)),
       },
-      totalUsd: Number((Number(user.usd_balance) + kesUsd + cryptoUsd).toFixed(2)),
+      // USDT / USDC held on Fareenn's books (1 coin = 1 USD). No address is
+      // sent to the app: customers only ever see their Wallet ID.
+      stablecoins: {
+        available: coins.available,
+        USDT: coins.assets.find((a) => a.asset === 'USDT').balance,
+        USDC: coins.assets.find((a) => a.asset === 'USDC').balance,
+        feePercent: coins.spreadPercent,
+      },
+      totalUsd: Number((Number(user.usd_balance) + kesUsd + cryptoUsd + coinUsd).toFixed(2)),
       pendingMobileMoney: pending.rows,
       tier: TIER_LIMITS[user.kyc_tier] || TIER_LIMITS[1],
     });
@@ -199,11 +210,41 @@ router.post('/convert', async (req, res, next) => {
     const to = String(req.body?.to || '').toUpperCase();
     const amount = Number(req.body?.amount);
 
-    if (!['USD', 'KES'].includes(from) || !['USD', 'KES'].includes(to) || from === to) {
-      return res.status(400).json({ error: 'from and to must be USD and KES (in either order)' });
+    const FIAT = ['USD', 'KES'];
+    const COINS = stablecoins.ASSETS;
+    const known = (c) => FIAT.includes(c) || COINS.includes(c);
+    if (!known(from) || !known(to) || from === to) {
+      return res.status(400).json({ error: 'Choose two different accounts: USD, KES, USDT or USDC' });
+    }
+    if (COINS.includes(from) && COINS.includes(to)) {
+      return res.status(400).json({ error: `Convert ${from} to USD or KES first` });
     }
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ error: 'A positive amount is required' });
+    }
+
+    // USDT / USDC <-> USD / KES: priced and booked by the stablecoin service.
+    if (COINS.includes(from) || COINS.includes(to)) {
+      const toCoin = COINS.includes(to);
+      try {
+        const r = await stablecoins.trade(client, req.userId, {
+          side: toCoin ? 'BUY' : 'SELL',
+          asset: toCoin ? to : from,
+          currency: toCoin ? from : to,
+          amount,
+        });
+        return res.json({
+          from,
+          to,
+          amount,
+          convertedAmount: toCoin ? r.coinAmount : r.fiatAmount,
+          feePercent: r.spreadPercent,
+          kesPerUsd: config.kesPerUsd,
+        });
+      } catch (err) {
+        if (err instanceof stablecoins.TradeError) return res.status(err.status).json({ error: err.message });
+        throw err;
+      }
     }
 
     await client.query('BEGIN');

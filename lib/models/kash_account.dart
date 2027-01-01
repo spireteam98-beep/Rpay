@@ -6,7 +6,14 @@ import 'package:intl/intl.dart';
 /// and the virtual bank account exist as sub-accounts under the same Fareenn
 /// account for later phases (Binance custody, IBAN banking) but stay out of
 /// the account list/UI until those are actually ready to use.
-enum KashAccountType { walletUsd, walletKes, crypto, bank }
+/// walletUsdt / walletUsdc: USDT and USDC held on Fareenn's books (1 coin =
+/// 1 US dollar). Shown only when `stablecoinFeaturesEnabled` and the server
+/// has them switched on; see [KashAppState.visibleAccounts].
+// New types go at the END: saved app state stores the index.
+enum KashAccountType { walletUsd, walletKes, crypto, bank, walletUsdt, walletUsdc }
+
+/// The USDT / USDC accounts.
+const stablecoinAccountTypes = {KashAccountType.walletUsdt, KashAccountType.walletUsdc};
 
 const _hiddenAccountTypes = {KashAccountType.crypto, KashAccountType.bank};
 
@@ -167,6 +174,34 @@ const List<KashAccount> kashAccounts = [
     icon: Icons.phone_iphone_rounded,
     accent: Color(0xFF2ED17C),
     rails: ['M-Pesa', 'Fareenn transfer'],
+    transactions: [],
+  ),
+  KashAccount(
+    type: KashAccountType.walletUsdt,
+    title: 'Fareenn · USDT',
+    subtitle: 'Tether dollars, spend or convert any time',
+    balanceUsd: 0,
+    nativeAmount: 0,
+    nativeSymbol: 'USDT ',
+    currency: 'USDT',
+    status: 'Active',
+    icon: Icons.currency_exchange_rounded,
+    accent: Color(0xFF26A17B),
+    rails: ['Convert', 'Fareenn transfer', 'Pay'],
+    transactions: [],
+  ),
+  KashAccount(
+    type: KashAccountType.walletUsdc,
+    title: 'Fareenn · USDC',
+    subtitle: 'USD Coin, spend or convert any time',
+    balanceUsd: 0,
+    nativeAmount: 0,
+    nativeSymbol: 'USDC ',
+    currency: 'USDC',
+    status: 'Active',
+    icon: Icons.currency_exchange_rounded,
+    accent: Color(0xFF2775CA),
+    rails: ['Convert', 'Fareenn transfer', 'Pay'],
     transactions: [],
   ),
   // Hidden for now — Binance custody sub-account, coming in a later phase.

@@ -2,6 +2,7 @@ const ledger = require('./ledger');
 const compliance = require('./compliance');
 const accounts = require('./accounts');
 const notify = require('./notify');
+const stablecoins = require('./stablecoins');
 
 function balanceColumn(currency) {
   return currency === 'KES' ? 'kes_balance' : 'usd_balance';
@@ -54,6 +55,8 @@ async function payMerchantTill(client, { payerId, tillNumber, currency, amount }
   );
   if (!limit.allowed) return { status: 403, error: 'Payment requires compliance review' };
 
+  // Short in this currency? Cover the gap from USDT / USDC behind the scenes.
+  await stablecoins.coverShortfall(client, payerId, currency, amount);
   const column = balanceColumn(currency);
   const payer = (
     await client.query(`SELECT ${column} AS balance FROM users WHERE id = $1 FOR UPDATE`, [payerId])

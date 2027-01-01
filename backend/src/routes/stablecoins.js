@@ -1,5 +1,7 @@
 /**
  * Fareenn stablecoins (phase 1) — USDT / USDC on Fareenn's own books.
+ * Customers move money in and out with POST /wallet/convert, and payments
+ * in USD / KES draw on these balances automatically when short.
  * See services/stablecoins.js. Every route needs a signed-in customer; the
  * admin switch (stablecoin_settings.enabled) gates quotes and trades.
  */
@@ -33,24 +35,6 @@ router.post('/quote', async (req, res, next) => {
     fail(res, next, err);
   }
 });
-
-async function execute(side, req, res, next) {
-  const client = await pool.connect();
-  try {
-    const result = await stablecoins.trade(client, req.userId, { ...(req.body || {}), side });
-    res.json(result);
-  } catch (err) {
-    fail(res, next, err);
-  } finally {
-    client.release();
-  }
-}
-
-/** POST /stablecoins/buy { asset, currency, amount } — amount is the fiat paid. */
-router.post('/buy', (req, res, next) => execute('BUY', req, res, next));
-
-/** POST /stablecoins/sell { asset, currency, amount } — amount is coins sold. */
-router.post('/sell', (req, res, next) => execute('SELL', req, res, next));
 
 /** GET /stablecoins/trades — the customer's own trades, newest first. */
 router.get('/trades', async (req, res, next) => {

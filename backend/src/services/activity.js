@@ -87,7 +87,7 @@ async function listActivity(db, userId, limit = 50) {
       [userId, limit],
     ),
     db.query(
-      `SELECT id, side, asset, fiat_currency, fiat_amount, coin_amount, created_at AS at
+      `SELECT id, side, asset, fiat_currency, fiat_amount, coin_amount, auto, created_at AS at
          FROM stablecoin_trades WHERE user_id = $1
         ORDER BY created_at DESC LIMIT $2`,
       [userId, limit],
@@ -117,16 +117,19 @@ async function listActivity(db, userId, limit = 50) {
   }
 
   for (const c of coins.rows) {
-    const buy = c.side === 'BUY';
-    const fiat = `${c.fiat_currency} ${Number(c.fiat_amount).toFixed(2)}`;
-    const coin = `${Number(c.coin_amount).toFixed(2)} ${c.asset}`;
+    const toCoin = c.side === 'BUY';
+    const from = toCoin ? c.fiat_currency : c.asset;
+    const to = toCoin ? c.asset : c.fiat_currency;
+    const got = toCoin
+      ? `${Number(c.coin_amount).toFixed(2)} ${c.asset}`
+      : `${c.fiat_currency} ${Number(c.fiat_amount).toFixed(2)}`;
     items.push({
-      id: `stablecoin:${c.id}`, kind: 'stablecoin', direction: 'convert',
-      title: buy ? `Bought ${c.asset}` : `Sold ${c.asset}`,
-      subtitle: buy ? `Got ${coin}` : `Got ${fiat}`,
+      id: `stablecoin:${c.id}`, kind: 'convert', direction: 'convert',
+      title: `Convert ${from} to ${to}`,
+      subtitle: c.auto ? `Used for a payment · got ${got}` : `You got ${got}`,
       // What was given up, in its own currency.
-      amount: round2(buy ? c.fiat_amount : c.coin_amount),
-      currency: buy ? c.fiat_currency : c.asset,
+      amount: round2(toCoin ? c.fiat_amount : c.coin_amount),
+      currency: from,
       status: 'Completed', at: c.at,
     });
   }

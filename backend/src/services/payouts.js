@@ -15,6 +15,7 @@ const config = require('../config');
 const ledger = require('./ledger');
 const compliance = require('./compliance');
 const notify = require('./notify');
+const stablecoins = require('./stablecoins');
 
 const MANUAL_RAILS = {
   Waafi: { payoutCurrency: 'USD', label: 'Waafi' },
@@ -117,6 +118,8 @@ async function createManualPayout(client, userId, { rail, sourceCurrency, amount
   const amountUsd = usdValue(sent, sourceCurrency);
   const column = sourceCurrency === 'USD' ? 'usd_balance' : 'kes_balance';
 
+  // Short in this currency? Cover the gap from USDT / USDC behind the scenes.
+  await stablecoins.coverShortfall(client, userId, sourceCurrency, sent);
   const user = (
     await client.query(`SELECT ${column} AS balance FROM users WHERE id = $1 FOR UPDATE`, [userId])
   ).rows[0];

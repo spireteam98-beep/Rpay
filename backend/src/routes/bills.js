@@ -3,6 +3,7 @@ const { pool } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const ledger = require('../services/ledger');
 const compliance = require('../services/compliance');
+const stablecoins = require('../services/stablecoins');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -44,6 +45,8 @@ router.post('/pay', async (req, res, next) => {
       return res.status(403).json({ error: 'Payment requires compliance review' });
     }
 
+    // Short in this currency? Cover the gap from USDT / USDC behind the scenes.
+    await stablecoins.coverShortfall(client, req.userId, currency, amount);
     const column = balanceColumn(currency);
     const payer = (
       await client.query(`SELECT ${column} AS balance FROM users WHERE id = $1 FOR UPDATE`, [

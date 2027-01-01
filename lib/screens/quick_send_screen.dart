@@ -72,14 +72,9 @@ class _QuickSendScreenState extends State<QuickSendScreen> {
 
   double get _value => double.tryParse(_amount.text.trim()) ?? 0;
 
-  double _balance(KashAppState s) =>
-      s
-          .accountByType(
-            _currency == 'KES'
-                ? KashAccountType.walletKes
-                : KashAccountType.walletUsd,
-          )
-          .nativeAmount;
+  // Includes USDT / USDC when switched on: the server converts them behind
+  // the scenes if this wallet runs short.
+  double _balance(KashAppState s) => s.spendableIn(_currency);
 
   String _money(double v) => '$_currency ${NumberFormat('#,##0.00').format(v)}';
 

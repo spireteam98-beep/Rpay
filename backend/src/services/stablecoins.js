@@ -146,18 +146,35 @@ async function overview(db, userId) {
 
 async function quote(db, userId, input) {
   const settings = await getSettings(db);
-  if (!settings.enabled) throw new TradeError(403, 'Stablecoins are not available yet');
+  if (!settings.enabled) throw new TradeError(403, 'USDT and USDC are not available yet');
   const q = price(input, settings);
   checkLimits(q, settings, await usedTodayUsd(db, userId));
   return q;
 }
 
-/** Execute a trade in one database transaction. `client` must be a pool client. */
+/** Execute a conversion in its own database transaction. `client` must be a pool client. */
 async function trade(client, userId, input) {
   await client.query('BEGIN');
   try {
+    const result = await tradeInTx(client, userId, input);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * The conversion itself, inside a transaction the caller already opened
+ * (so a payment can convert coins and spend them atomically).
+ * opts.auto: converted behind the scenes to cover a payment — no minimum
+ * or daily conversion limit (the payment has its own limits).
+ */
+async function tradeInTx(client, userId, input, opts = {}) {
+  {
     const settings = await getSettings(client);
-    if (!settings.enabled) throw new TradeError(403, 'Stablecoins are not available yet');
+    if (!settings.enabled) throw new TradeError(403, 'USDT and USDC are not available yet');
     const q = price(input, settings);
 
     // Lock the customer so two trades can't spend the same balance.
@@ -169,7 +186,7 @@ async function trade(client, userId, input) {
     ).rows[0];
     if (!user) throw new TradeError(404, 'User not found');
     if (user.suspended_at) throw new TradeError(403, 'This account has been suspended');
-    checkLimits(q, settings, await usedTodayUsd(client, userId));
+    if (!opts.auto) checkLimits(q, settings, await usedTodayUsd(client, userId));
 
     const fiatCol = q.currency === 'USD' ? 'usd_balance' : 'kes_balance';
     await client.query(
@@ -232,23 +249,69 @@ async function trade(client, userId, input) {
     await ledger.postWithClient(
       client,
       userId,
-      { title: `${q.side === 'BUY' ? 'Bought' : 'Sold'} ${q.asset}`, rail: RAIL },
+      {
+        title: q.side === 'BUY' ? `Convert ${q.currency} to ${q.asset}` : `Convert ${q.asset} to ${q.currency}`,
+        rail: RAIL,
+      },
       entries,
     );
     const row = (
       await client.query(
         `INSERT INTO stablecoin_trades
-           (user_id, side, asset, fiat_currency, fiat_amount, coin_amount, usd_value, spread_usd, spread_percent)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, created_at`,
-        [userId, q.side, q.asset, q.currency, q.fiatAmount, q.coinAmount, q.usdValue, spreadLine, settings.spreadPercent],
+           (user_id, side, asset, fiat_currency, fiat_amount, coin_amount, usd_value, spread_usd, spread_percent, auto)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, created_at`,
+        [userId, q.side, q.asset, q.currency, q.fiatAmount, q.coinAmount, q.usdValue, spreadLine, settings.spreadPercent, opts.auto === true],
       )
     ).rows[0];
-    await client.query('COMMIT');
     return { id: row.id, createdAt: row.created_at, ...q, spreadUsd: spreadLine };
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
   }
+}
+
+const ceil2 = (v) => Math.ceil(Number(v) * 100 - 1e-6) / 100;
+
+/**
+ * Before a payment in USD / KES: if that wallet is short, convert just the
+ * missing amount from the customer's USDT, then USDC, inside the payment's
+ * own transaction. Does nothing when the wallet already has enough, when
+ * stablecoins are switched off, or when the customer holds no coins (the
+ * payment then fails with its usual "not enough balance").
+ * Returns the conversions made (empty when none).
+ */
+async function coverShortfall(client, userId, currency, amount) {
+  const cur = String(currency || '').toUpperCase();
+  if (!FIAT.includes(cur) || !(Number(amount) > 0)) return [];
+  const settings = await getSettings(client);
+  if (!settings.enabled) return [];
+  const fiatCol = cur === 'USD' ? 'usd_balance' : 'kes_balance';
+  const s = settings.spreadPercent / 100;
+  const done = [];
+  for (const asset of ASSETS) {
+    const have = Number(
+      (await client.query(`SELECT ${fiatCol} AS b FROM users WHERE id = $1 FOR UPDATE`, [userId])).rows[0]?.b || 0,
+    );
+    const shortfall = round2(Number(amount) - have);
+    if (shortfall <= 0) break;
+    const held = Number(
+      (
+        await client.query(
+          'SELECT amount FROM stablecoin_balances WHERE user_id = $1 AND asset = $2',
+          [userId, asset],
+        )
+      ).rows[0]?.amount || 0,
+    );
+    if (held <= 0) continue;
+    const netUsd = cur === 'USD' ? shortfall : ceil2(shortfall / rate());
+    const coins = Math.min(held, ceil2(netUsd / (1 - s)));
+    if (coins <= 0) continue;
+    try {
+      done.push(await tradeInTx(client, userId, { side: 'SELL', asset, currency: cur, amount: coins }, { auto: true }));
+    } catch (err) {
+      // Too small to convert, etc.: leave it; the payment then reports
+      // "not enough balance" as usual.
+      if (!(err instanceof TradeError)) throw err;
+    }
+  }
+  return done;
 }
 
 async function listTrades(db, userId, limit = 50) {
@@ -329,5 +392,5 @@ async function updateSettings(db, adminId, body) {
 
 module.exports = {
   ASSETS, RAIL, TradeError,
-  getSettings, price, overview, quote, trade, listTrades, adminReport, updateSettings,
+  getSettings, price, overview, quote, trade, tradeInTx, coverShortfall, listTrades, adminReport, updateSettings,
 };
