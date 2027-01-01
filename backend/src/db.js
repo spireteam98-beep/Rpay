@@ -1220,6 +1220,109 @@ async function migrate() {
     [config.adminEmail],
   );
 
+  // Digital banking: opt-in area with a yearly spending plan, budgets,
+  // savings / investment goals and planned loans (admin approves, pays each
+  // planned item and uploads the proof).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dbank_enrollments (
+      user_id        UUID PRIMARY KEY REFERENCES users(id),
+      consent_version TEXT NOT NULL,
+      consented_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS dbank_plan_items (
+      id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id       UUID NOT NULL REFERENCES users(id),
+      title         TEXT NOT NULL,
+      category      TEXT NOT NULL,
+      amount_usd    NUMERIC(18,2) NOT NULL CHECK (amount_usd > 0),
+      planned_date  DATE NOT NULL,
+      company       TEXT,
+      place         TEXT,
+      method        TEXT NOT NULL,
+      repeat_monthly BOOLEAN NOT NULL DEFAULT FALSE,
+      done          BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_plan_user ON dbank_plan_items(user_id, planned_date);
+    CREATE TABLE IF NOT EXISTS dbank_budgets (
+      user_id       UUID NOT NULL REFERENCES users(id),
+      category      TEXT NOT NULL,
+      monthly_limit NUMERIC(18,2) NOT NULL CHECK (monthly_limit >= 0),
+      PRIMARY KEY (user_id, category)
+    );
+    CREATE TABLE IF NOT EXISTS dbank_goals (
+      id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id       UUID NOT NULL REFERENCES users(id),
+      name          TEXT NOT NULL,
+      kind          TEXT NOT NULL CHECK (kind IN ('SAVINGS','INVESTMENT')),
+      target_usd    NUMERIC(18,2) NOT NULL CHECK (target_usd > 0),
+      monthly_usd   NUMERIC(18,2) NOT NULL DEFAULT 0,
+      expected_return_percent NUMERIC(6,2) NOT NULL DEFAULT 0,
+      saved_usd     NUMERIC(18,2) NOT NULL DEFAULT 0,
+      target_date   DATE,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS dbank_loan_settings (
+      id               INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      enabled          BOOLEAN NOT NULL DEFAULT TRUE,
+      fee_percent      NUMERIC(6,2) NOT NULL DEFAULT 10,
+      min_amount_usd   NUMERIC(18,2) NOT NULL DEFAULT 50,
+      max_amount_usd   NUMERIC(18,2) NOT NULL DEFAULT 2000,
+      max_term_months  INT NOT NULL DEFAULT 24,
+      max_apr_percent  NUMERIC(6,2) NOT NULL DEFAULT 36
+    );
+    INSERT INTO dbank_loan_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+    CREATE TABLE IF NOT EXISTS dbank_loans (
+      id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id        UUID NOT NULL REFERENCES users(id),
+      amount_usd     NUMERIC(18,2) NOT NULL CHECK (amount_usd > 0),
+      fee_percent    NUMERIC(6,2) NOT NULL,
+      fee_usd        NUMERIC(18,2) NOT NULL,
+      total_due_usd  NUMERIC(18,2) NOT NULL,
+      repaid_usd     NUMERIC(18,2) NOT NULL DEFAULT 0,
+      term_months    INT NOT NULL,
+      first_due_date DATE NOT NULL,
+      apr_percent    NUMERIC(8,2) NOT NULL,
+      purpose        TEXT,
+      status         TEXT NOT NULL DEFAULT 'PENDING'
+                     CHECK (status IN ('PENDING','APPROVED','ACTIVE','REPAID','REJECTED','CANCELLED')),
+      admin_note     TEXT,
+      reviewed_by    UUID REFERENCES users(id),
+      reviewed_at    TIMESTAMPTZ,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_loans_user ON dbank_loans(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_dbank_loans_status ON dbank_loans(status, created_at);
+    CREATE TABLE IF NOT EXISTS dbank_loan_items (
+      id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      loan_id        UUID NOT NULL REFERENCES dbank_loans(id),
+      position       INT NOT NULL,
+      title          TEXT NOT NULL,
+      amount_usd     NUMERIC(18,2) NOT NULL CHECK (amount_usd > 0),
+      method         TEXT NOT NULL,
+      company        TEXT,
+      place          TEXT,
+      payee          TEXT,
+      due_date       DATE NOT NULL,
+      status         TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','PAID')),
+      proof_image    TEXT,
+      proof_reference TEXT,
+      paid_at        TIMESTAMPTZ,
+      paid_by        UUID REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_items_loan ON dbank_loan_items(loan_id, position);
+    CREATE TABLE IF NOT EXISTS dbank_loan_installments (
+      loan_id        UUID NOT NULL REFERENCES dbank_loans(id),
+      seq            INT NOT NULL,
+      due_date       DATE NOT NULL,
+      amount_usd     NUMERIC(18,2) NOT NULL,
+      paid_usd       NUMERIC(18,2) NOT NULL DEFAULT 0,
+      paid_at        TIMESTAMPTZ,
+      PRIMARY KEY (loan_id, seq)
+    );
+  `);
+
   console.log('[db] schema ready');
 }
 

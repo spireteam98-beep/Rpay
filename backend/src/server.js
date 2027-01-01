@@ -60,6 +60,7 @@ app.use('/admin', require('./routes/admin'));
 app.use('/cards', require('./routes/nfcCards'));
 app.use('/social', require('./routes/social'));
 app.use('/stablecoins', require('./routes/stablecoins'));
+app.use('/digital-banking', require('./routes/digitalBanking'));
 
 // Central error handler — no stack traces to clients.
 app.use((err, _req, res, _next) => {
@@ -72,6 +73,13 @@ migrate()
     // Real USDT / USDC: follow Binance deposits and withdrawals every minute
     // (does nothing until the Binance key is set).
     require('./services/stablecoinChain').startSync(require('./db').pool);
+    // One line in the logs saying whether Binance answers (no keys shown).
+    require('./services/stablecoinReserve').reserves({ fresh: true }).then((r) => {
+      if (r.mode === 'none') return;
+      console.log(r.ok
+        ? `[stablecoins] Binance connected: USDT ${r.balances.USDT}, USDC ${r.balances.USDC}`
+        : `[stablecoins] Binance NOT connected: ${r.error}`);
+    });
     app.listen(config.port, () => {
       console.log(`\nFareenn API listening on http://localhost:${config.port}`);
       console.log(`Network: ${config.network} — custody: HD wallet (BIP44)\n`);

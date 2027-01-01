@@ -35,7 +35,9 @@ import '../widgets/account_move_sheet.dart';
 import '../services/api_service.dart';
 import '../services/realtime_service.dart';
 import '../services/push_service.dart';
+// ignore: unused_import
 import '../widgets/home_agent_card.dart';
+import '../widgets/home_banking_card.dart';
 import '../widgets/activity_tile.dart';
 import 'activity_screen.dart';
 import '../widgets/invite_friends.dart';
@@ -734,7 +736,10 @@ class _WalletScreenState extends State<WalletScreen> {
           if (showQuickActions) ...[
             _quickActions(context),
             const SizedBox(height: 24),
-            const HomeAgentCard(),
+            // Agent programme is still in Hub → Agent; its home card made
+            // way for digital banking. Re-enable by swapping these two.
+            // const HomeAgentCard(),
+            const HomeBankingCard(),
             const SizedBox(height: 10),
             const HomeInviteTile(),
             const SizedBox(height: 34),

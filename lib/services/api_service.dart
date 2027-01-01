@@ -451,6 +451,129 @@ class ApiService {
           as List?) ??
       const [];
 
+  // ── Digital banking ──────────────────────────────────────────────
+
+  /// PUT / PATCH / DELETE with a JSON body (the helpers above only do
+  /// GET and POST).
+  static Future<Map<String, dynamic>> _authedSend(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
+    http.Response res;
+    try {
+      final req = http.Request(method, Uri.parse('$baseUrl/$path'))
+        ..headers.addAll(_headers(authed: true));
+      if (body != null) req.body = jsonEncode(body);
+      res = await http.Response.fromStream(
+        await req.send().timeout(_timeout),
+      );
+    } catch (_) {
+      throw ApiException(
+        "Can't reach the Fareenn server. Check your connection and try again.",
+      );
+    }
+    final decoded =
+        res.body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200 || res.statusCode == 201) return decoded;
+    throw ApiException(decoded['error'] as String? ?? 'Request failed');
+  }
+
+  static Future<Map<String, dynamic>> bankStatus() =>
+      _authedGetJson('digital-banking/status');
+  static Future<Map<String, dynamic>> bankEnroll() =>
+      _authedPostJson('digital-banking/enroll', {'accept': true});
+  static Future<Map<String, dynamic>> bankDashboard() =>
+      _authedGetJson('digital-banking/dashboard');
+  static Future<Map<String, dynamic>> bankPlan(int year) =>
+      _authedGetJson('digital-banking/plan?year=$year');
+  static Future<Map<String, dynamic>> bankAddPlanItem(
+    Map<String, dynamic> item,
+  ) => _authedPostJson('digital-banking/plan', item);
+  static Future<Map<String, dynamic>> bankUpdatePlanItem(
+    String id,
+    Map<String, dynamic> changes,
+  ) => _authedSend('PATCH', 'digital-banking/plan/$id', changes);
+  static Future<Map<String, dynamic>> bankDeletePlanItem(String id) =>
+      _authedSend('DELETE', 'digital-banking/plan/$id');
+  static Future<Map<String, dynamic>> bankBudgets(String month) =>
+      _authedGetJson('digital-banking/budgets?month=$month');
+  static Future<Map<String, dynamic>> bankSetBudget(
+    String category,
+    double monthlyLimit,
+    String month,
+  ) => _authedSend('PUT', 'digital-banking/budgets', {
+    'category': category,
+    'monthlyLimit': monthlyLimit,
+    'month': month,
+  });
+  static Future<Map<String, dynamic>> bankGoals() =>
+      _authedGetJson('digital-banking/goals');
+  static Future<Map<String, dynamic>> bankAddGoal(Map<String, dynamic> goal) =>
+      _authedPostJson('digital-banking/goals', goal);
+  static Future<Map<String, dynamic>> bankUpdateGoal(
+    String id,
+    Map<String, dynamic> changes,
+  ) => _authedSend('PATCH', 'digital-banking/goals/$id', changes);
+  static Future<Map<String, dynamic>> bankDeleteGoal(String id) =>
+      _authedSend('DELETE', 'digital-banking/goals/$id');
+  static Future<Map<String, dynamic>> bankLoanQuote(
+    double amount,
+    int termMonths,
+  ) => _authedPostJson('digital-banking/loans/quote', {
+    'amount': amount,
+    'termMonths': termMonths,
+  });
+  static Future<Map<String, dynamic>> bankApplyLoan(Map<String, dynamic> body) =>
+      _authedPostJson('digital-banking/loans', body);
+  static Future<Map<String, dynamic>> bankLoans() =>
+      _authedGetJson('digital-banking/loans');
+  static Future<Map<String, dynamic>> bankLoan(String id) =>
+      _authedGetJson('digital-banking/loans/$id');
+  static Future<Map<String, dynamic>> bankCancelLoan(String id) =>
+      _authedPostJson('digital-banking/loans/$id/cancel', {});
+  static Future<Map<String, dynamic>> bankRepay(String id, double? amount) =>
+      _authedPostJson('digital-banking/loans/$id/repay', {
+        if (amount != null) 'amount': amount,
+      });
+  static Future<Map<String, dynamic>> bankItemProof(
+    String loanId,
+    String itemId, {
+    bool admin = false,
+  }) => _authedGetJson(
+    'digital-banking/${admin ? 'admin/' : ''}loans/$loanId/items/$itemId/proof',
+  );
+
+  // Admin: digital banking loans.
+  static Future<Map<String, dynamic>> adminBankLoans({String? status}) =>
+      _authedGetJson(
+        'digital-banking/admin/loans${status == null ? '' : '?status=$status'}',
+      );
+  static Future<Map<String, dynamic>> adminBankLoan(String id) =>
+      _authedGetJson('digital-banking/admin/loans/$id');
+  static Future<Map<String, dynamic>> adminBankApprove(String id, String note) =>
+      _authedPostJson('digital-banking/admin/loans/$id/approve', {
+        'note': note,
+      });
+  static Future<Map<String, dynamic>> adminBankReject(String id, String reason) =>
+      _authedPostJson('digital-banking/admin/loans/$id/reject', {
+        'reason': reason,
+      });
+  static Future<Map<String, dynamic>> adminBankPayItem(
+    String loanId,
+    String itemId, {
+    String? proofImage,
+    String? reference,
+  }) => _authedPostJson('digital-banking/admin/loans/$loanId/items/$itemId/paid', {
+    if (proofImage != null) 'proofImage': proofImage,
+    if (reference != null && reference.isNotEmpty) 'reference': reference,
+  });
+  static Future<Map<String, dynamic>> adminBankSettings(
+    Map<String, dynamic> body,
+  ) => _authedPostJson('digital-banking/admin/settings', body);
+
   // Admin: USDT / USDC.
   static Future<Map<String, dynamic>> adminStablecoins() =>
       _authedGetJson('admin/stablecoins');

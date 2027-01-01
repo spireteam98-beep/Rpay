@@ -9,6 +9,7 @@ import '../widgets/touch_scale.dart';
 import 'admin_partners_screen.dart';
 import 'admin_payouts_screen.dart';
 import 'admin_stablecoins_screen.dart';
+import 'admin_bank_loans_screen.dart';
 import 'aml_queue_screen.dart';
 import 'ledger_screen.dart';
 
@@ -153,6 +154,15 @@ class AdminConsoleBody extends StatelessWidget {
           () => Navigator.of(
             context,
           ).push(kashRoute(const AdminPayoutsScreen())),
+        ),
+        _opsTile(
+          context,
+          Icons.request_quote_rounded,
+          'Digital banking loans',
+          'Approve loans, pay each planned item, upload proof',
+          () => Navigator.of(
+            context,
+          ).push(kashRoute(const AdminBankLoansScreen())),
         ),
         _opsTile(
           context,
