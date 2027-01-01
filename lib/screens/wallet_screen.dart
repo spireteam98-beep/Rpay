@@ -362,13 +362,50 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
+  /// "Wallet ID 0001" under the greeting; tap to copy it. People can send
+  /// money to this number, as well as to the user's email or phone.
+  Widget _walletIdChip(BuildContext context, String walletId) {
+    return TouchScale(
+      onTap: () {
+        Clipboard.setData(ClipboardData(text: walletId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Wallet ID $walletId copied')),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Wallet ID $walletId',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Red "wave scoop" panel (shared [BybitWaveClipper], as on Markets)
   /// holding the greeting, balance and the wallet/add-money row.
   Widget _waveHeader(BuildContext context, KashAppState appState) {
     final name = appState.firstName.trim();
-    const height = 330.0;
+    final walletId = appState.walletNumber ?? '';
+    final height = walletId.isEmpty ? 330.0 : 354.0;
     // The clipper dips 34% of the height at the centre; keep text below it.
-    const topPad = height * 0.34 + 4;
+    final topPad = height * 0.34 + 4;
 
     return SizedBox(
       height: height,
@@ -387,7 +424,7 @@ class _WalletScreenState extends State<WalletScreen> {
           child: CustomPaint(
             painter: const _DotGridPainter(),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, topPad, 22, 22),
+              padding: EdgeInsets.fromLTRB(22, topPad, 22, 22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -403,6 +440,10 @@ class _WalletScreenState extends State<WalletScreen> {
                       height: 1.1,
                     ),
                   ),
+                  if (walletId.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    _walletIdChip(context, walletId),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     'Total balance',
@@ -899,7 +940,7 @@ class _WalletScreenState extends State<WalletScreen> {
       return const _KycInfo(
         _KycState.review,
         'Under review',
-        'Your application is under review. Your Wallet ID will be issued once verification is complete.',
+        'Your application is under review.',
       );
     }
     if (status == 'REJECTED') {

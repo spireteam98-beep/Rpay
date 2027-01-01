@@ -1,6 +1,6 @@
 /**
  * One place that turns whatever a person typed to identify someone — email,
- * phone, @username or Fareenn ID (wallet_number) — into a user row. Sending
+ * phone, @username or Wallet ID (wallet_number, e.g. 0001) — into a user row. Sending
  * money, messages, follows and admin lookups all go through this so every
  * identifier a user hands out works everywhere.
  */
@@ -8,13 +8,17 @@ async function resolveUserByIdentifier(db, identifier, columns = 'id, full_name,
   const raw = String(identifier || '').trim();
   if (!raw) return null;
   const value = raw.replace(/^@/, '');
+  // Wallet IDs are 4 digits (0001); "1" or "#0001" find the same person.
+  const digits = value.replace(/^#/, '');
+  const walletId = /^\d{1,4}$/.test(digits) ? digits.padStart(4, '0') : digits;
   const rows = await db.query(
     `SELECT ${columns} FROM users
       WHERE deletion_requested_at IS NULL
         AND (LOWER(email) = LOWER($1) OR phone = $1 OR LOWER(username) = LOWER($2)
-             OR wallet_number = $2)
+             OR wallet_number = $3)
+      ORDER BY (wallet_number = $3) DESC
       LIMIT 1`,
-    [raw, value],
+    [raw, value, walletId],
   );
   return rows.rows[0] || null;
 }

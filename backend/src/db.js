@@ -739,9 +739,8 @@ async function migrate() {
     ALTER TABLE kyc_documents ADD CONSTRAINT kyc_documents_doc_type_check
       CHECK (doc_type IN ('nira_id','passport','national_id','driving_licence'));
 
-    -- Short Fareenn account number (Wallet ID), issued when the customer's
-    -- KYC is approved: approver digit (1 Agent, 2 Trustee, 0 HQ) + region
-    -- code + a serial per approver/region group, e.g. 1202.
+    -- Short Fareenn account number (Wallet ID). Now a sequential number per
+    -- user in sign-up order (0001, 0002, …), see next_wallet_id() below.
     ALTER TABLE users ADD COLUMN IF NOT EXISTS region_code TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_number TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_reviewed_by UUID REFERENCES users(id);
@@ -973,6 +972,64 @@ async function migrate() {
       FROM users u
      WHERE NOT EXISTS (
        SELECT 1 FROM nfc_cards c WHERE c.user_id = u.id AND c.chip_type = 'VIRTUAL')
+  `);
+
+  // Wallet IDs: every user has a short sequential Wallet ID — 0001, 0002, …
+  // (4 digits, growing past 9999) — in sign-up order. New users get the next
+  // one from the column default, however they sign up. The one-time
+  // renumbering below replaced the old approval-based IDs (e.g. 0201).
+  await pool.query(`
+    CREATE SEQUENCE IF NOT EXISTS wallet_id_seq;
+    CREATE OR REPLACE FUNCTION next_wallet_id() RETURNS TEXT
+      LANGUAGE plpgsql AS $fn$
+      DECLARE n BIGINT;
+      BEGIN
+        n := nextval('wallet_id_seq');
+        RETURN CASE WHEN n < 10000 THEN lpad(n::text, 4, '0') ELSE n::text END;
+      END
+      $fn$;
+    CREATE TABLE IF NOT EXISTS app_migrations (
+      name   TEXT PRIMARY KEY,
+      ran_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+  {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('sequential_wallet_ids'))");
+      const done = await client.query(
+        "SELECT 1 FROM app_migrations WHERE name = 'sequential_wallet_ids'",
+      );
+      if (done.rows.length === 0) {
+        await client.query('UPDATE users SET wallet_number = NULL');
+        await client.query(`
+          WITH ordered AS (
+            SELECT id, row_number() OVER (ORDER BY created_at, id) AS n FROM users
+          )
+          UPDATE users u
+             SET wallet_number = CASE WHEN o.n < 10000 THEN lpad(o.n::text, 4, '0') ELSE o.n::text END
+            FROM ordered o
+           WHERE u.id = o.id
+        `);
+        await client.query(`
+          SELECT setval('wallet_id_seq', GREATEST((SELECT count(*) FROM users), 1),
+                        (SELECT count(*) FROM users) > 0)
+        `);
+        await client.query("INSERT INTO app_migrations (name) VALUES ('sequential_wallet_ids')");
+        console.log('[db] assigned sequential Wallet IDs to existing users');
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  await pool.query(`
+    ALTER TABLE users ALTER COLUMN wallet_number SET DEFAULT next_wallet_id();
+    UPDATE users SET wallet_number = next_wallet_id() WHERE wallet_number IS NULL;
   `);
 
   // Sole super-admin: keep this the only account with role='admin'. Runs

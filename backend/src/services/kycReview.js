@@ -1,13 +1,9 @@
 /**
  * KYC review and Fareenn account numbers (Wallet IDs).
  *
- * A Wallet ID is issued the moment a customer's KYC is approved:
- *   [approver][region][serial]
- *   approver: 1 = Agent, 2 = Trustee Agent, 0 = Fareenn HQ (admin)
- *   region:   Banadir 2, Galmudug 3, Hirshabelle 4, Puntland 5,
- *             Jubaland 6, South West 7, Somaliland 8, Outside Somalia 9
- *   serial:   next number in that approver+region group, at least 2 digits
- * Example: 1202 = approved by an Agent, Banadir, 2nd customer in that group.
+ * Every user gets a sequential Wallet ID at sign-up (0001, 0002, …) from the
+ * users.wallet_number column default (next_wallet_id(), see db.js). Approval
+ * keeps that ID; the fallback below only covers a row that somehow has none.
  */
 
 const REGIONS = {
@@ -26,18 +22,10 @@ function approverDigit(agent) {
   return agent.tier === 'TRUSTEE_AGENT' ? '2' : '1';
 }
 
-async function nextWalletNumber(client, approver, regionCode) {
-  const region = REGIONS[regionCode] ? regionCode : '9';
-  const prefix = `${approver}${region}`;
-  const row = (
-    await client.query(
-      `INSERT INTO wallet_number_counters (prefix, last_serial) VALUES ($1, 1)
-       ON CONFLICT (prefix) DO UPDATE SET last_serial = wallet_number_counters.last_serial + 1
-       RETURNING last_serial`,
-      [prefix],
-    )
-  ).rows[0];
-  return `${prefix}${String(row.last_serial).padStart(2, '0')}`;
+// approver/regionCode are kept for callers; Wallet IDs no longer encode them.
+async function nextWalletNumber(client, _approver, _regionCode) {
+  const row = (await client.query('SELECT next_wallet_id() AS id')).rows[0];
+  return row.id;
 }
 
 /** Pending customers for a reviewer. agent = null means Fareenn HQ (admin),
