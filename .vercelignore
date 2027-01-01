@@ -1,0 +1,9 @@
+# Vercel only serves the built site (vercel.json: outputDirectory build/web),
+# so upload nothing else: no source, no keys (android/key.properties, backend
+# .env files), no Gradle/Flutter build leftovers. Build first with
+# scripts/build_site.ps1, then deploy.
+/*
+!/vercel.json
+!/build
+/build/*
+!/build/web

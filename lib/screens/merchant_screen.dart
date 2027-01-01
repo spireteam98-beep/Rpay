@@ -210,7 +210,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
         if (isActive && cardFeaturesEnabled) ...[
           const SizedBox(height: 20),
           BybitPrimaryButton(
-            label: 'Charge a Fareenn card',
+            label: 'Take a tap payment',
             onTap:
                 () => Navigator.of(context).push(
                   MaterialPageRoute(

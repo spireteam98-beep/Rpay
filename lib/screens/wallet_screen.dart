@@ -1516,7 +1516,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Charge a card',
+                            'Take a payment',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 26,
@@ -1526,7 +1526,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Enter amount · customer taps · PIN',
+                            'NFC card or phone tap · PIN',
                             style: TextStyle(
                               color: Colors.white70,
                               fontSize: 13.5,

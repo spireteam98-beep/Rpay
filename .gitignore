@@ -68,3 +68,7 @@ build/web/fareenn.apk
 # Xcode build output and editor backups
 /ios/build/
 *.save
+
+# Local secret files (Binance keys etc.) - never commit
+backend/binancekey.env
+*key*.env
