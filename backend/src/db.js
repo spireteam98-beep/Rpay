@@ -1040,6 +1040,61 @@ async function migrate() {
     UPDATE users SET wallet_number = next_wallet_id() WHERE wallet_number IS NULL;
   `);
 
+  // Merchant IDs: every business has a short sequential Merchant ID — 001,
+  // 002, … (3 digits, growing past 999) — in the order it was created.
+  // Customers type it on Pay. Three digits tell it apart from a person's
+  // 4-digit Wallet ID (0001) and the 6-digit till number, which still works.
+  await pool.query(`
+    CREATE SEQUENCE IF NOT EXISTS merchant_id_seq;
+    CREATE OR REPLACE FUNCTION next_merchant_id() RETURNS TEXT
+      LANGUAGE plpgsql AS $fn$
+      DECLARE n BIGINT;
+      BEGIN
+        n := nextval('merchant_id_seq');
+        RETURN CASE WHEN n < 1000 THEN lpad(n::text, 3, '0') ELSE n::text END;
+      END
+      $fn$;
+    ALTER TABLE merchants ADD COLUMN IF NOT EXISTS merchant_number TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_merchant_number ON merchants(merchant_number);
+  `);
+  {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('sequential_merchant_ids'))");
+      const done = await client.query(
+        "SELECT 1 FROM app_migrations WHERE name = 'sequential_merchant_ids'",
+      );
+      if (done.rows.length === 0) {
+        await client.query(`
+          WITH ordered AS (
+            SELECT id, row_number() OVER (ORDER BY created_at, id) AS n FROM merchants
+          )
+          UPDATE merchants m
+             SET merchant_number = CASE WHEN o.n < 1000 THEN lpad(o.n::text, 3, '0') ELSE o.n::text END
+            FROM ordered o
+           WHERE m.id = o.id
+        `);
+        await client.query(`
+          SELECT setval('merchant_id_seq', GREATEST((SELECT count(*) FROM merchants), 1),
+                        (SELECT count(*) FROM merchants) > 0)
+        `);
+        await client.query("INSERT INTO app_migrations (name) VALUES ('sequential_merchant_ids')");
+        console.log('[db] assigned sequential Merchant IDs to existing merchants');
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  await pool.query(`
+    ALTER TABLE merchants ALTER COLUMN merchant_number SET DEFAULT next_merchant_id();
+    UPDATE merchants SET merchant_number = next_merchant_id() WHERE merchant_number IS NULL;
+  `);
+
   // Sole super-admin: keep this the only account with role='admin'. Runs
   // every boot so it's self-healing across environments/DB resets.
   await pool.query(

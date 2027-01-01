@@ -7,15 +7,26 @@ function balanceColumn(currency) {
   return currency === 'KES' ? 'kes_balance' : 'usd_balance';
 }
 
-/** Active merchant for a till number, or null. */
+/**
+ * "001" / "#001" is a Merchant ID; 6 digits is a till number. Returns the
+ * column to match and the normalised value, or null if it's neither.
+ */
+function merchantKey(input) {
+  const v = String(input || '').trim().replace(/^#/, '');
+  if (/^\d{3}$/.test(v)) return { column: 'merchant_number', value: v };
+  if (/^\d{4,10}$/.test(v)) return { column: 'till_number', value: v };
+  return null;
+}
+
+/** Active merchant for a Merchant ID (001) or till number, or null. */
 async function findActiveMerchantByTill(db, tillNumber) {
-  const till = String(tillNumber || '').trim();
-  if (!/^\d{4,10}$/.test(till)) return null;
+  const key = merchantKey(tillNumber);
+  if (!key) return null;
   const row = (
     await db.query(
-      `SELECT id, owner_id, name, till_number FROM merchants
-        WHERE till_number = $1 AND status = 'ACTIVE'`,
-      [till],
+      `SELECT id, owner_id, name, till_number, merchant_number FROM merchants
+        WHERE ${key.column} = $1 AND status = 'ACTIVE'`,
+      [key.value],
     )
   ).rows[0];
   return row || null;
@@ -91,4 +102,4 @@ function notifyMerchantSale(merchant, { amount, currency }) {
   });
 }
 
-module.exports = { findActiveMerchantByTill, payMerchantTill, notifyMerchantSale };
+module.exports = { merchantKey, findActiveMerchantByTill, payMerchantTill, notifyMerchantSale };

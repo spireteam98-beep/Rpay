@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,9 @@ import 'tap_to_pay_screen.dart';
 
 /// Till numbers are 6 digits (see merchants.till_number).
 const int kTillLength = 6;
+
+/// Merchant IDs are 3 digits: 001, 002, … (a person's Wallet ID has 4).
+const int kMerchantIdLength = 3;
 
 /// Reads a till number out of a scanned merchant QR code. Fareenn merchant
 /// QR codes hold the payment link (`https://fareenn.com/app/?pay=TILL`, see
@@ -50,6 +55,7 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
 
   @override
   void dispose() {
+    _lookupDebounce?.cancel();
     _tillController.dispose();
     super.dispose();
   }
@@ -68,14 +74,29 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
     );
   }
 
-  Future<void> _onTillChanged(String value) async {
+  Timer? _lookupDebounce;
+
+  /// The short Merchant ID (3 digits, e.g. 001) is looked up once typed;
+  /// a 6-digit till number still works for older QR stickers.
+  void _onTillChanged(String value) {
+    _lookupDebounce?.cancel();
     setState(() {
       _merchant = null;
       _lookupError = null;
     });
-    if (value.length != kTillLength) return;
-    // All 6 digits in: drop the keypad so the merchant name and Continue
-    // are visible.
+    if (value.length == kTillLength) {
+      _lookup(value);
+    } else if (value.length == kMerchantIdLength) {
+      // Wait a moment in case a 6-digit till number is being typed.
+      _lookupDebounce = Timer(
+        const Duration(milliseconds: 500),
+        () => _lookup(value),
+      );
+    }
+  }
+
+  Future<void> _lookup(String value) async {
+    if (!mounted || _tillController.text != value) return;
     FocusScope.of(context).unfocus();
     setState(() => _looking = true);
     final merchant = await ApiService.merchantByTill(value);
@@ -85,7 +106,9 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
       _merchant = merchant;
       _lookupError =
           merchant == null
-              ? 'No active business has till number $value.'
+              ? (value.length == kMerchantIdLength
+                  ? 'No active business has Merchant ID $value.'
+                  : 'No active business has till number $value.')
               : null;
     });
   }
@@ -113,9 +136,12 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
               const SizedBox(height: 6),
               Text(
                 tapToPayEnabled
-                    ? "Scan the business's QR code, enter its till number, or tap its phone."
-                    : "Scan the business's Fareenn QR code, or enter its till number.",
-                style: const TextStyle(color: BybitPalette.muted, fontSize: 13.5),
+                    ? "Scan the business's QR code, enter its Merchant ID, or tap its phone."
+                    : "Scan the business's Fareenn QR code, or enter its Merchant ID.",
+                style: const TextStyle(
+                  color: BybitPalette.muted,
+                  fontSize: 13.5,
+                ),
               ),
               const SizedBox(height: 20),
               _OptionCard(
@@ -127,8 +153,8 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
               const SizedBox(height: 12),
               _OptionCard(
                 icon: Icons.dialpad_rounded,
-                title: 'Enter till number',
-                subtitle: 'The 6-digit number shown by the business',
+                title: 'Enter Merchant ID',
+                subtitle: 'The short number shown by the business, e.g. 001',
                 selected: _showTillEntry,
                 onTap: () => setState(() => _showTillEntry = true),
               ),
@@ -147,8 +173,8 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
               if (_showTillEntry) ...[
                 const SizedBox(height: 20),
                 BybitTextField(
-                  label: 'Till number',
-                  hint: '6 digits',
+                  label: 'Merchant ID',
+                  hint: 'e.g. 001 (or 6-digit till number)',
                   icon: Icons.storefront_rounded,
                   controller: _tillController,
                   keyboardType: TextInputType.number,
@@ -176,7 +202,11 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
                   label: 'Continue',
                   enabled: _merchant != null && !_looking,
                   onTap:
-                      () => _openPay(_tillController.text, merchant: _merchant),
+                      () => _openPay(
+                        _merchant?['till_number']?.toString() ??
+                            _tillController.text,
+                        merchant: _merchant,
+                      ),
                 ),
               ],
             ],
@@ -275,6 +305,12 @@ class _MerchantFound extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = merchant['name'] as String? ?? 'Business';
     final type = merchant['business_type'] as String?;
+    final merchantId = merchant['merchant_number'] as String?;
+    final subtitle = [
+      if (merchantId != null && merchantId.isNotEmpty)
+        'Merchant ID $merchantId',
+      if (type != null && type.isNotEmpty) type,
+    ].join(' · ');
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -299,9 +335,9 @@ class _MerchantFound extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                if (type != null && type.isNotEmpty)
+                if (subtitle.isNotEmpty)
                   Text(
-                    type,
+                    subtitle,
                     style: const TextStyle(
                       color: BybitPalette.muted,
                       fontSize: 12.5,
@@ -390,8 +426,7 @@ class _MerchantQrScanScreenState extends State<MerchantQrScanScreen> {
               onDetect:
                   (capture) =>
                       _handleValues(capture.barcodes.map((b) => b.rawValue)),
-              errorBuilder:
-                  (context, error) => const _CameraUnavailable(),
+              errorBuilder: (context, error) => const _CameraUnavailable(),
             ),
           ),
           // Aiming frame, only while the camera works (otherwise the
@@ -433,7 +468,8 @@ class _MerchantQrScanScreenState extends State<MerchantQrScanScreen> {
                   ),
                   const SizedBox(height: 16),
                   BybitPrimaryButton(
-                    label: _analyzing ? 'Reading photo...' : 'Upload from photos',
+                    label:
+                        _analyzing ? 'Reading photo...' : 'Upload from photos',
                     enabled: !_analyzing,
                     onTap: _uploadPhoto,
                   ),

@@ -94,7 +94,7 @@ router.get('/me', async (req, res, next) => {
   try {
     await ensureTestMerchant(req.userId);
     const rows = await pool.query(
-      `SELECT id, name, till_number, business_type, phone, status, created_at,
+      `SELECT id, name, till_number, merchant_number, business_type, phone, status, created_at,
               balance_usd, balance_kes
          FROM merchants WHERE owner_id = $1 ORDER BY created_at DESC`,
       [req.userId],
@@ -276,7 +276,7 @@ router.post('/', async (req, res, next) => {
     const inserted = await pool.query(
       `INSERT INTO merchants (owner_id, name, till_number, business_type, phone, status, referred_by_agent_id)
        VALUES ($1,$2,$3,$4,$5,'PENDING',$6)
-       RETURNING id, name, till_number, business_type, phone, status, created_at`,
+       RETURNING id, name, till_number, merchant_number, business_type, phone, status, created_at`,
       [req.userId, name, await uniqueTillNumber(pool), businessType, phone, referringAgent?.id || null],
     );
     res.status(201).json({ merchant: inserted.rows[0] });
@@ -402,12 +402,17 @@ router.post('/pay-link/:linkId', async (req, res, next) => {
  */
 router.get('/by-till/:tillNumber', async (req, res, next) => {
   try {
-    const merchant = (
-      await pool.query(
-        `SELECT id, name, till_number, business_type, status FROM merchants WHERE till_number = $1`,
-        [req.params.tillNumber],
-      )
-    ).rows[0];
+    // Accepts the short Merchant ID (001) or the 6-digit till number.
+    const key = merchantPay.merchantKey(req.params.tillNumber);
+    const merchant = key
+      ? (
+          await pool.query(
+            `SELECT id, name, till_number, merchant_number, business_type, status
+               FROM merchants WHERE ${key.column} = $1`,
+            [key.value],
+          )
+        ).rows[0]
+      : null;
     if (!merchant || merchant.status !== 'ACTIVE') {
       return res.status(404).json({ error: 'Merchant not found or not active' });
     }

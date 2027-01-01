@@ -580,7 +580,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       helper = _foundRow(_found!);
     } else if (isFareenn) {
       helper = _helperText(
-        _lookingUp ? 'Checking…' : 'e.g. 0001, name@email.com or +254…',
+        _lookingUp
+            ? 'Checking…'
+            : 'Wallet ID 0001, Merchant ID 001, email or phone',
       );
     } else {
       final n = _localDigits.length;
@@ -682,7 +684,13 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   Widget _foundRow(Map<String, dynamic> user) {
     final name = user['fullName'] as String? ?? '';
-    final id = user['walletId'] as String? ?? '';
+    final merchantId = user['merchantId'] as String?;
+    final id =
+        merchantId != null
+            ? 'Merchant ID $merchantId'
+            : (user['walletId'] as String?) != null
+            ? 'Wallet ID ${user['walletId']}'
+            : '';
     return Container(
       height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -712,7 +720,7 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
           ),
           if (id.isNotEmpty)
             Text(
-              'Wallet ID $id',
+              id,
               style: const TextStyle(color: BybitPalette.muted2, fontSize: 12),
             ),
         ],
@@ -907,7 +915,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   String get _recipientDisplay {
     if (_channel == SendChannel.fareenn) {
       final name = _found?['fullName'] as String? ?? _recipient.text.trim();
-      final id = _found?['walletId'] as String?;
+      final id =
+          _found?['merchantId'] as String? ?? _found?['walletId'] as String?;
       return id == null ? name : '$name · $id';
     }
     return _phone ?? _recipient.text.trim();

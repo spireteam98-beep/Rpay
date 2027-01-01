@@ -30,6 +30,18 @@ router.get('/recipient', async (req, res, next) => {
     const q = String(req.query.q || '').trim();
     if (!q) return res.status(400).json({ error: 'Enter a Wallet ID, email or phone' });
     const user = await resolveUserByIdentifier(pool, q, 'id, full_name, wallet_number, avatar_url, status');
+    if (!user) {
+      // A Merchant ID (001) or till number: paying a business.
+      const merchant = await merchantPay.findActiveMerchantByTill(pool, q);
+      if (merchant) {
+        return res.json({
+          fullName: merchant.name,
+          merchantId: merchant.merchant_number,
+          tillNumber: merchant.till_number,
+          isMerchant: true,
+        });
+      }
+    }
     if (!user || user.status !== 'ACTIVE') {
       return res.status(404).json({ error: 'No Fareenn account found' });
     }
@@ -97,14 +109,18 @@ router.post('/', async (req, res, next) => {
         return res.status(201).json({
           transfer: { id: paid.payment.id, kind: 'merchant_payment' },
           payment: paid.payment,
-          merchant: { name: paid.merchant.name, tillNumber: paid.merchant.till_number },
+          merchant: {
+            name: paid.merchant.name,
+            tillNumber: paid.merchant.till_number,
+            merchantId: paid.merchant.merchant_number,
+          },
         });
       }
       await client.query('ROLLBACK');
       return res.status(404).json({
         error:
           'No Fareenn account or business matches that. Check the email, phone, ' +
-          'Fareenn ID or till number.',
+          'Wallet ID (0001), Merchant ID (001) or till number.',
       });
     }
     if (receiver.id === req.userId) {

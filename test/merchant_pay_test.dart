@@ -29,15 +29,15 @@ void main() {
     });
   });
 
-  testWidgets('Pay offers QR or till, and the till field takes 6 digits only', (
+  testWidgets('Pay offers QR or Merchant ID; field takes digits only (001 or a 6-digit till)', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: MerchantPayScreen()));
     expect(find.text('Scan QR code'), findsOneWidget);
-    expect(find.text('Enter till number'), findsOneWidget);
+    expect(find.text('Enter Merchant ID'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
 
-    await tester.tap(find.text('Enter till number'));
+    await tester.tap(find.text('Enter Merchant ID'));
     await tester.pumpAndSettle();
     final field = find.byType(TextField);
     expect(field, findsOneWidget);
@@ -46,5 +46,11 @@ void main() {
     await tester.pump();
     final text = tester.widget<TextField>(field).controller!.text;
     expect(text, '351428');
+
+    // A 3-digit Merchant ID is accepted as typed.
+    await tester.enterText(field, '001');
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.widget<TextField>(field).controller!.text, '001');
+    expect(find.text('No active business has Merchant ID 001.'), findsOneWidget);
   });
 }

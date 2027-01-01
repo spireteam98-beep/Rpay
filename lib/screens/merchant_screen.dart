@@ -157,6 +157,9 @@ class _MerchantScreenState extends State<MerchantScreen> {
 
   Widget _dashboard(Map<String, dynamic> merchant) {
     final till = merchant['till_number'] as String? ?? '';
+    // Short Merchant ID (001) customers type on Pay; the till still works.
+    final merchantId = merchant['merchant_number'] as String? ?? '';
+    final shownId = merchantId.isNotEmpty ? merchantId : till;
     final name = merchant['name'] as String? ?? '';
     final status = merchant['status'] as String? ?? 'PENDING';
     final isActive = status == 'ACTIVE';
@@ -174,7 +177,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Share your QR or till number to get paid instantly.',
+          'Share your QR code or Merchant ID to get paid instantly.',
           style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
         ),
         if (!isActive) ...[
@@ -245,7 +248,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
         ),
         const SizedBox(height: 20),
         const Text(
-          'Business ID',
+          'Merchant ID',
           style: TextStyle(
             color: BybitPalette.muted,
             fontSize: 13,
@@ -255,8 +258,8 @@ class _MerchantScreenState extends State<MerchantScreen> {
         const SizedBox(height: 8),
         TouchScale(
           onTap: () {
-            Clipboard.setData(ClipboardData(text: till));
-            BybitToast.show(context, 'Business ID copied');
+            Clipboard.setData(ClipboardData(text: shownId));
+            BybitToast.show(context, 'Merchant ID copied');
           },
           child: Container(
             width: double.infinity,
@@ -270,7 +273,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    till,
+                    shownId,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
@@ -279,6 +282,17 @@ class _MerchantScreenState extends State<MerchantScreen> {
                     ),
                   ),
                 ),
+                if (merchantId.isNotEmpty && till.isNotEmpty) ...[
+                  Text(
+                    'Till $till',
+                    style: const TextStyle(
+                      color: BybitPalette.muted,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 const Icon(
                   Icons.copy_rounded,
                   color: BybitPalette.accent,
@@ -355,7 +369,7 @@ class _MerchantScreenState extends State<MerchantScreen> {
             if (payments.isEmpty) {
               return BybitCard(
                 child: const Text(
-                  'No payments yet — share your QR or till number to start receiving.',
+                  'No payments yet — share your QR code or Merchant ID to start receiving.',
                   style: TextStyle(color: BybitPalette.muted, fontSize: 13),
                 ),
               );

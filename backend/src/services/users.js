@@ -9,7 +9,9 @@ async function resolveUserByIdentifier(db, identifier, columns = 'id, full_name,
   if (!raw) return null;
   const value = raw.replace(/^@/, '');
   // Wallet IDs are 4 digits (0001); "1" or "#0001" find the same person.
+  // Exactly 3 digits (001) is a Merchant ID, never a person.
   const digits = value.replace(/^#/, '');
+  if (/^\d{3}$/.test(digits)) return null;
   const walletId = /^\d{1,4}$/.test(digits) ? digits.padStart(4, '0') : digits;
   const rows = await db.query(
     `SELECT ${columns} FROM users
