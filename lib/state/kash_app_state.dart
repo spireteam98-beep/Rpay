@@ -211,7 +211,11 @@ class KashAppState extends ChangeNotifier {
     final usd = _asDouble(fiat?['USD']);
     final kes = _asDouble(fiat?['KES']);
     final kesPerUsd = _asDouble(fiat?['kesPerUsd']);
+    if (kesPerUsd > 0) _kesPerUsd = kesPerUsd;
     final kesAsUsd = kesPerUsd > 0 ? kes / kesPerUsd : 0.0;
+    // Money in the KES wallet (from a conversion, M-Pesa top-up or transfer)
+    // always makes that wallet visible, so it can be sent to M-Pesa.
+    if (kes > 0) _addedCurrencyTypes.add(KashAccountType.walletKes);
     final cryptoTotal = _asDouble(crypto?['totalUsd']);
     final depositAddress = crypto?['depositAddress'] as String?;
 
@@ -267,6 +271,10 @@ class KashAppState extends ChangeNotifier {
           !_addedCurrencyTypes.contains(account.type),
     ),
   );
+
+  /// The backend's USD→KES rate (KES_PER_USD), refreshed with balances.
+  double _kesPerUsd = 129;
+  double get kesPerUsd => _kesPerUsd;
 
   bool isCurrencyAdded(KashAccountType type) =>
       accountByType(type).isDefaultCurrency || _addedCurrencyTypes.contains(type);
@@ -673,10 +681,13 @@ class KashAppState extends ChangeNotifier {
         to: to,
         amount: amount,
       );
+      if (to == 'KES') addCurrency(KashAccountType.walletKes);
       await syncFromBackend();
       final converted = (response['convertedAmount'] as num).toDouble();
       return TransferResult.success(
-        'Converted ${amount.toStringAsFixed(2)} $from to ${converted.toStringAsFixed(2)} $to.',
+        to == 'KES'
+            ? 'Converted ${amount.toStringAsFixed(2)} $from to ${converted.toStringAsFixed(2)} KES. You can now send it to M-Pesa.'
+            : 'Converted ${amount.toStringAsFixed(2)} $from to ${converted.toStringAsFixed(2)} $to.',
       );
     } on ApiException catch (err) {
       return TransferResult.failure(err.message);

@@ -229,6 +229,12 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
             controller: _amountController,
             onChanged: (_) => setState(() {}),
           ),
+        // Fee and total, right under the amount and before any phone or card
+        // details, updating as the user types.
+        if (_enteredAmount > 0 && _feePercent > 0) ...[
+          const SizedBox(height: 14),
+          _feeSummary(),
+        ],
         if (_gateway == 'WAAFI' || _gateway == 'PAYSTACK') ...[
           const SizedBox(height: 18),
           BybitTextField(
@@ -255,10 +261,6 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
             onCompleteChanged:
                 (complete) => setState(() => _cardComplete = complete),
           ),
-        ],
-        if (_enteredAmount > 0 && _feePercent > 0) ...[
-          const SizedBox(height: 18),
-          _feeSummary(),
         ],
         const SizedBox(height: 28),
         if (_submitting || _awaitingApproval) ...[

@@ -655,14 +655,9 @@ class _WalletScreenState extends State<WalletScreen> {
           _sectionHeading(
             'Accounts',
             action: 'Convert',
-            onAction:
-                () =>
-                    appState.isCurrencyAdded(KashAccountType.walletKes)
-                        ? _openConvertSheet(context)
-                        : _openAddCurrencySheet(
-                          context,
-                          appState.addableCurrencies,
-                        ),
+            // Convert always opens the converter; converting into KES turns
+            // the KES wallet on by itself.
+            onAction: () => _openConvertSheet(context),
           ),
           const SizedBox(height: 16),
           _accountCards(context, appState),
@@ -2308,8 +2303,21 @@ class _ConvertSheet extends StatefulWidget {
 
 class _ConvertSheetState extends State<_ConvertSheet> {
   final TextEditingController _amountController = TextEditingController();
-  bool _kesToUsd = true;
+  // Starts as USD → KES (the common case: a card/Waafi top-up in USD that
+  // the customer wants to send to M-Pesa). Flips to KES → USD only when the
+  // customer has KES but no USD.
+  late bool _kesToUsd;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final appState = context.read<KashAppState>();
+    final usd = appState.accountByType(KashAccountType.walletUsd).nativeAmount;
+    final kes = appState.accountByType(KashAccountType.walletKes).nativeAmount;
+    _kesToUsd = usd <= 0 && kes > 0;
+    _amountController.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -2414,6 +2422,8 @@ class _ConvertSheetState extends State<_ConvertSheet> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            _preview(appState.kesPerUsd),
             const SizedBox(height: 20),
             BybitPrimaryButton(
               label: _submitting ? 'Converting…' : 'Convert',
@@ -2423,6 +2433,35 @@ class _ConvertSheetState extends State<_ConvertSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  /// "You get ≈ KES 12,900.00 · 1 USD = 129 KES", updated as the user types.
+  Widget _preview(double kesPerUsd) {
+    final amount = double.tryParse(_amountController.text.trim()) ?? 0;
+    final to = _kesToUsd ? 'USD' : 'KES';
+    final converted = _kesToUsd ? amount / kesPerUsd : amount * kesPerUsd;
+    final rate = kesPerUsd == kesPerUsd.roundToDouble()
+        ? kesPerUsd.toStringAsFixed(0)
+        : kesPerUsd.toStringAsFixed(2);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (amount > 0)
+          Text(
+            'You get $to ${converted.toStringAsFixed(2)}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        const SizedBox(height: 4),
+        Text(
+          'Rate: 1 USD = $rate KES',
+          style: const TextStyle(color: BybitPalette.muted, fontSize: 13),
+        ),
+      ],
     );
   }
 
