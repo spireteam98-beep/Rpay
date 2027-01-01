@@ -8,6 +8,8 @@ const notify = require('../services/notify');
 const { topUpFee } = require('../services/pricing');
 const { creditTopUpCommission, creditTopUpReferral } = require('../services/commission');
 const compliance = require('../services/compliance');
+const stablecoins = require('../services/stablecoins');
+const stablecoinReserve = require('../services/stablecoinReserve');
 
 const router = express.Router();
 
@@ -279,7 +281,7 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
     topUp.amount,
     topUp.user_id,
   ]);
-  const credited = (
+  let credited = (
     await client.query(
       `UPDATE payment_topups
           SET status = 'SUCCEEDED',
@@ -347,7 +349,34 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
     );
   }
 
-  return { topUp: credited, credited: true, alreadyCredited: false, commission, referral };
+  // Top-up "into USDT / USDC": convert what was just credited. If that
+  // can't happen (switched off, Binance stock short), the money simply
+  // stays in the USD / KES wallet — the customer is never left without it.
+  let converted = null;
+  const into = topUp.metadata && topUp.metadata.into;
+  if (into) {
+    await client.query('SAVEPOINT topup_into_coin');
+    try {
+      converted = await stablecoins.tradeInTx(
+        client,
+        topUp.user_id,
+        { side: 'BUY', asset: into, currency: topUp.currency, amount: Number(topUp.amount) },
+        { auto: true },
+      );
+      await client.query('RELEASE SAVEPOINT topup_into_coin');
+    } catch (err) {
+      await client.query('ROLLBACK TO SAVEPOINT topup_into_coin');
+      console.warn(`[topup] could not convert ${topUp.id} into ${into}:`, err.message);
+      credited = (
+        await client.query(
+          `UPDATE payment_topups SET metadata = metadata || $1::jsonb WHERE id = $2 RETURNING *`,
+          [JSON.stringify({ intoFailed: err.message }), topUp.id],
+        )
+      ).rows[0];
+    }
+  }
+
+  return { topUp: credited, credited: true, alreadyCredited: false, commission, referral, converted };
 }
 
 /** After the top-up is committed: tell the agent what they earned. */
@@ -401,6 +430,9 @@ function publicTopUp(topUp) {
     status: topUp.status,
     creditedAt: topUp.credited_at,
     createdAt: topUp.created_at,
+    // Top-up straight into USDT / USDC.
+    into: topUp.metadata?.into || null,
+    intoFailed: Boolean(topUp.metadata?.intoFailed),
   };
 }
 
@@ -438,6 +470,24 @@ router.post('/topups', async (req, res, next) => {
     const currency = cleanCurrency(req.body?.currency, gateway);
     const amount = cleanAmount(req.body?.amount);
     const phone = String(req.body?.phone || '').trim();
+    // Optional: put the money straight into USDT / USDC instead of the
+    // USD / KES wallet (converted on credit, from Fareenn's Binance stock).
+    const into = req.body?.into ? String(req.body.into).toUpperCase() : null;
+    if (into) {
+      if (!stablecoins.ASSETS.includes(into)) return res.status(400).json({ error: 'into must be USDT or USDC' });
+      const settings = await stablecoins.getSettings(pool);
+      if (!(await stablecoins.mayBuy(pool, req.userId, settings))) {
+        return res.status(403).json({ error: 'USDT and USDC are not available on your account yet' });
+      }
+      const usd = amountUsd(amount, currency);
+      const coins = Math.floor(usd * (1 - settings.spreadPercent / 100) * 100) / 100;
+      try {
+        await stablecoinReserve.assertCovered(pool, into, coins, (st, msg) => Object.assign(new Error(msg), { status: st }));
+      } catch (err) {
+        if (err.status) return res.status(err.status).json({ error: err.message });
+        throw err;
+      }
+    }
     if (gateway === 'WAAFI' && !phone) {
       return res.status(400).json({ error: 'phone is required for Waafi top-ups' });
     }
@@ -448,6 +498,7 @@ router.post('/topups', async (req, res, next) => {
     await client.query('BEGIN');
     let topUp = await createTopUp(client, req.userId, gateway, currency, amount, phone, {
       returnUrl: req.body?.returnUrl || config.appPaymentReturnUrl,
+      ...(into ? { into } : {}),
     });
 
     if (config.paymentSandbox) {

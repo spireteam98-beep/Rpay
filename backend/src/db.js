@@ -656,6 +656,10 @@ async function migrate() {
     ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS testers_only BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS tester_wallets TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS withdrawals_need_approval BOOLEAN NOT NULL DEFAULT TRUE;
+    -- Launch (once): USDT / USDC on for every customer. After this the admin
+    -- screen's switches decide; this never runs again.
+    ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS launched BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE stablecoin_settings SET enabled = TRUE, testers_only = FALSE, launched = TRUE WHERE launched = FALSE;
 
     CREATE TABLE IF NOT EXISTS stablecoin_balances (
       user_id  UUID NOT NULL REFERENCES users(id),

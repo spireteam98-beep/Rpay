@@ -8,6 +8,7 @@ import '../widgets/kash_widgets.dart';
 import '../widgets/touch_scale.dart';
 import 'admin_partners_screen.dart';
 import 'admin_payouts_screen.dart';
+import 'admin_stablecoins_screen.dart';
 import 'aml_queue_screen.dart';
 import 'ledger_screen.dart';
 
@@ -152,6 +153,15 @@ class AdminConsoleBody extends StatelessWidget {
           () => Navigator.of(
             context,
           ).push(kashRoute(const AdminPayoutsScreen())),
+        ),
+        _opsTile(
+          context,
+          Icons.currency_exchange_rounded,
+          'USDT & USDC',
+          'Switch, testers, Binance reserve, withdrawals to approve',
+          () => Navigator.of(
+            context,
+          ).push(kashRoute(const AdminStablecoinsScreen())),
         ),
         _opsTile(
           context,

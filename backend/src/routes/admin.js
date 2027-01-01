@@ -1790,6 +1790,34 @@ function stablecoinFail(res, next, err) {
   return next(err);
 }
 
+/**
+ * GET /admin/stablecoins/holders — every customer's own USDT / USDC balance.
+ * The real coins sit together on Fareenn's Binance account; this is how
+ * much of them belongs to each customer.
+ */
+router.get('/stablecoins/holders', async (_req, res, next) => {
+  try {
+    const rows = (
+      await pool.query(
+        `SELECT u.id, u.full_name, u.wallet_number,
+                COALESCE(SUM(b.amount) FILTER (WHERE b.asset = 'USDT'), 0) AS usdt,
+                COALESCE(SUM(b.amount) FILTER (WHERE b.asset = 'USDC'), 0) AS usdc
+           FROM stablecoin_balances b JOIN users u ON u.id = b.user_id
+          GROUP BY u.id HAVING SUM(b.amount) > 0
+          ORDER BY SUM(b.amount) DESC LIMIT 500`,
+      )
+    ).rows;
+    res.json({
+      holders: rows.map((r) => ({
+        userId: r.id, name: r.full_name, walletId: r.wallet_number,
+        USDT: Number(r.usdt), USDC: Number(r.usdc),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 /** GET /admin/stablecoins/queue — withdrawals to approve, unmatched deposits. */
 router.get('/stablecoins/queue', async (_req, res, next) => {
   try {

@@ -43,7 +43,10 @@ String _currencyFor(String gateway) => gateway == 'PAYSTACK' ? 'KES' : 'USD';
 /// header back arrow walks backward through the steps and only pops the
 /// route once the user is already on the first one.
 class CashInScreen extends StatefulWidget {
-  const CashInScreen({super.key});
+  /// Start with the money going into this coin ('USDT' / 'USDC').
+  final String? into;
+
+  const CashInScreen({super.key, this.into});
 
   @override
   State<CashInScreen> createState() => _CashInScreenState();
@@ -53,6 +56,9 @@ class _CashInScreenState extends State<CashInScreen> {
   _CashInStep _step = _CashInStep.method;
   String _amountText = '';
   String _gateway = _gateways.first.$1;
+
+  /// null = the USD / KES wallet; 'USDT' / 'USDC' = straight into that coin.
+  late String? _into = widget.into;
 
   double get _amount => double.tryParse(_amountText) ?? 0;
 
@@ -226,6 +232,8 @@ class _CashInScreenState extends State<CashInScreen> {
                   gateway: _gateway,
                   wallet: wallet,
                   appState: appState,
+                  into: appState.stablecoinsOn ? _into : null,
+                  onInto: (v) => setState(() => _into = v),
                 ),
               },
             ),
@@ -612,6 +620,8 @@ class _ProcessStep extends StatelessWidget {
   final String gateway;
   final KashAccount wallet;
   final KashAppState appState;
+  final String? into;
+  final ValueChanged<String?> onInto;
 
   const _ProcessStep({
     super.key,
@@ -619,7 +629,66 @@ class _ProcessStep extends StatelessWidget {
     required this.gateway,
     required this.wallet,
     required this.appState,
+    required this.into,
+    required this.onInto,
   });
+
+  /// "Put it into: KES wallet | USDT | USDC" — only when coins are on.
+  Widget _intoPicker() {
+    final walletLabel = '${_currencyFor(gateway)} wallet';
+    final options = <(String?, String)>[
+      (null, walletLabel),
+      ('USDT', 'USDT'),
+      ('USDC', 'USDC'),
+    ];
+    final usd =
+        _currencyFor(gateway) == 'KES' ? amount / appState.kesPerUsd : amount;
+    final coins =
+        (usd * (1 - appState.stablecoinFeePercent / 100) * 100).floor() / 100;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Put the money into',
+          style: TextStyle(
+            color: BybitPalette.muted2,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final (value, label) in options)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(label),
+                  selected: into == value,
+                  onSelected: (_) => onInto(value),
+                  selectedColor: BybitPalette.accent,
+                  backgroundColor: BybitPalette.surface2,
+                  labelStyle: TextStyle(
+                    color: into == value ? Colors.white : BybitPalette.muted2,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  showCheckmark: false,
+                ),
+              ),
+          ],
+        ),
+        if (into != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'You get about $into ${coins.toStringAsFixed(2)} '
+            '(${appState.stablecoinFeePercent.toStringAsFixed(appState.stablecoinFeePercent % 1 == 0 ? 0 : 1)}% conversion fee).',
+            style: const TextStyle(color: BybitPalette.muted2, fontSize: 13),
+          ),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -662,12 +731,14 @@ class _ProcessStep extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
+          if (appState.stablecoinsOn) _intoPicker(),
           BybitCard(
             padding: const EdgeInsets.all(18),
             child: PaymentMethodForm(
               fixedAmount: amount,
               showGatewaySelector: false,
               gateway: gateway,
+              into: into,
               submitLabel: 'Add cash',
               onPaymentNotCredited: appState.syncFromBackend,
               onCredited: (amount, currency, gateway, gatewayLabel) async {
@@ -679,7 +750,9 @@ class _ProcessStep extends StatelessWidget {
                 await _showDone(
                   context,
                   'Transaction successful',
-                  '${currency.toUpperCase()} ${amount.toStringAsFixed(2)} has been added to your wallet.',
+                  into == null
+                      ? '${currency.toUpperCase()} ${amount.toStringAsFixed(2)} has been added to your wallet.'
+                      : 'Your ${currency.toUpperCase()} ${amount.toStringAsFixed(2)} has been turned into $into and added to your $into balance.',
                 );
                 // And after, unless they already answered or skipped today.
                 if (context.mounted) await maybeAskAgentCode(context);

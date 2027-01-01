@@ -451,6 +451,32 @@ class ApiService {
           as List?) ??
       const [];
 
+  // Admin: USDT / USDC.
+  static Future<Map<String, dynamic>> adminStablecoins() =>
+      _authedGetJson('admin/stablecoins');
+  static Future<Map<String, dynamic>> adminStablecoinSettings(
+    Map<String, dynamic> body,
+  ) => _authedPostJson('admin/stablecoins/settings', body);
+  static Future<Map<String, dynamic>> adminStablecoinQueue() =>
+      _authedGetJson('admin/stablecoins/queue');
+  static Future<Map<String, dynamic>> adminStablecoinHolders() =>
+      _authedGetJson('admin/stablecoins/holders');
+  static Future<Map<String, dynamic>> adminApproveStablecoinWithdrawal(
+    String id,
+  ) => _authedPostJson('admin/stablecoins/withdrawals/$id/approve', {});
+  static Future<Map<String, dynamic>> adminRejectStablecoinWithdrawal(
+    String id,
+    String reason,
+  ) => _authedPostJson('admin/stablecoins/withdrawals/$id/reject', {
+    'reason': reason,
+  });
+  static Future<Map<String, dynamic>> adminCreditStablecoinDeposit(
+    String id,
+    String walletId,
+  ) => _authedPostJson('admin/stablecoins/deposits/$id/credit', {
+    'walletId': walletId,
+  });
+
   /// Converts between the user's own USD and KES wallets at the fixed rate.
   /// Returns the response body (from/to/amount/convertedAmount/kesPerUsd) or
   /// throws [ApiException] with the backend's error message.
@@ -593,6 +619,7 @@ class ApiService {
     required String currency,
     required double amount,
     String? phone,
+    String? into,
   }) async {
     if (!hasSession) return null;
     final res = await http
@@ -606,6 +633,7 @@ class ApiService {
             if (AuthService.storedEmail != null)
               'email': AuthService.storedEmail,
             if (phone != null && phone.isNotEmpty) 'phone': phone,
+            if (into != null) 'into': into,
           }),
         )
         .timeout(_timeout);

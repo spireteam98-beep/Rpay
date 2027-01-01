@@ -60,6 +60,10 @@ class PaymentMethodForm extends StatefulWidget {
   /// Externally-controlled gateway, used when [showGatewaySelector] is false.
   final String? gateway;
 
+  /// 'USDT' or 'USDC' to put the money straight into that coin (bought
+  /// from Fareenn's own stock when the payment lands); null = the wallet.
+  final String? into;
+
   const PaymentMethodForm({
     super.key,
     this.initialAmountText = '',
@@ -69,6 +73,7 @@ class PaymentMethodForm extends StatefulWidget {
     this.fixedAmount,
     this.showGatewaySelector = true,
     this.gateway,
+    this.into,
   });
 
   @override
@@ -156,7 +161,10 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
       ),
       child: Column(
         children: [
-          row('Wallet receives', _money(amount)),
+          row(
+            widget.into == null ? 'Wallet receives' : 'Turned into ${widget.into}',
+            _money(amount),
+          ),
           row('Top-up fee ($_feePercentLabel%)', _money(_fee)),
           const Divider(height: 14, color: BybitPalette.hairline),
           row('You pay', _money(amount + _fee), bold: true),
@@ -509,6 +517,7 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
         currency: _currency,
         amount: amount,
         phone: phone,
+        into: widget.into,
       );
       if (!mounted) return;
       if (response == null) {

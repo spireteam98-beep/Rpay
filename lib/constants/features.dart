@@ -37,10 +37,9 @@ bool get tapToPayEnabled {
   return !kIsWeb;
 }
 
-/// Fareenn stablecoins (phase 1): USDT / USDC balances on Fareenn's own
-/// books, bought and sold with the USD / KES wallet. Off in every normal
-/// build; build with `--dart-define=STABLECOIN_FEATURES=true` for team test
-/// builds. The server also has its own admin switch, off by default, so
-/// turning this on alone shows "not available yet".
+/// Fareenn USDT / USDC accounts (real coins held on Fareenn's Binance
+/// account). On in every build; the server's admin switch (and tester list)
+/// decides who actually sees them. Build with
+/// `--dart-define=STABLECOIN_FEATURES=false` to hide them completely.
 bool get stablecoinFeaturesEnabled =>
-    const bool.fromEnvironment('STABLECOIN_FEATURES');
+    const bool.fromEnvironment('STABLECOIN_FEATURES', defaultValue: true);

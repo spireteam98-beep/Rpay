@@ -7,6 +7,7 @@ import '../widgets/kash_widgets.dart';
 import '../widgets/touch_scale.dart';
 import 'send_money_screen.dart';
 import 'stablecoin_transfer_screens.dart';
+import 'cash_in_screen.dart';
 import 'wallet_screen.dart' show showConvertSheet;
 
 class AccountDetailScreen extends StatelessWidget {
@@ -110,6 +111,61 @@ class AccountDetailScreen extends StatelessWidget {
     );
   }
 
+  /// Deposit into USDT / USDC: pay by card or M-Pesa (Fareenn buys the
+  /// coins for you), or send coins in from another crypto wallet.
+  void _depositChoice(BuildContext context, String asset) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BybitPalette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheet) {
+        Widget option(IconData icon, String title, String sub, Widget screen) =>
+            ListTile(
+              leading: Icon(icon, color: BybitPalette.accent),
+              title: Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              subtitle: Text(
+                sub,
+                style: const TextStyle(color: BybitPalette.muted2),
+              ),
+              onTap: () {
+                Navigator.of(sheet).pop();
+                Navigator.of(context).push(kashRoute(screen));
+              },
+            );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                option(
+                  Icons.credit_card_rounded,
+                  'Card, M-Pesa or Waafi',
+                  'Pay in USD or KES, get $asset',
+                  CashInScreen(into: asset),
+                ),
+                option(
+                  Icons.qr_code_2_rounded,
+                  'From a crypto wallet',
+                  'Send $asset in from another wallet or exchange',
+                  StablecoinDepositScreen(asset: asset),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _actions(BuildContext context, KashAccount account) {
     // USDT / USDC: real coins in and out, or convert to USD / KES.
     if (stablecoinAccountTypes.contains(account.type)) {
@@ -121,9 +177,7 @@ class AccountDetailScreen extends StatelessWidget {
               context,
               Icons.south_rounded,
               'Deposit',
-              () => Navigator.of(
-                context,
-              ).push(kashRoute(StablecoinDepositScreen(asset: asset))),
+              () => _depositChoice(context, asset),
             ),
           ),
           const SizedBox(width: 10),
