@@ -480,13 +480,27 @@ router.post('/firebase', async (req, res, next) => {
       };
     }
 
-    // Testing mode: customers still waiting for review are let in now.
-    if (config.autoApproveKyc && user.kyc_status === 'PENDING_REVIEW') {
+    // Auto-approve mode (AUTO_APPROVE_KYC=true): nobody is asked for identity
+    // details. New sign-ups, people who never finished the identity step and
+    // people still waiting for review are all approved now, and their profile
+    // counts as done, so the app goes straight to PIN setup. REJECTED
+    // customers stay rejected.
+    if (
+      config.autoApproveKyc &&
+      user.kyc_status !== 'APPROVED' &&
+      user.kyc_status !== 'REJECTED'
+    ) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        await client.query(
+          'UPDATE users SET profile_completed_at = COALESCE(profile_completed_at, now()) WHERE id = $1',
+          [user.id],
+        );
         await kycReview.autoApprove(client, user.id);
         await client.query('COMMIT');
+        user.profile_completed_at = user.profile_completed_at || new Date();
+        user.kyc_status = 'APPROVED';
       } catch (err) {
         await client.query('ROLLBACK').catch(() => {});
         console.error('[auth] auto-approve on sign-in failed:', err.message);
