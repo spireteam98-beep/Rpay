@@ -134,6 +134,33 @@
       return { supported: supported, read: read, write: write, stop: stop };
     })();
   </script>
+  <!-- Fareenn pay links (?to=<Wallet ID> / ?pay=<Merchant ID>) on iPhone:
+       offer to open the installed app on its Send / Pay screen. -->
+  <script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var to = q.get('to'), pay = q.get('pay');
+    if (!(to || pay) || !/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+    var app = to ? 'fareenn://send?to=' + encodeURIComponent(to)
+                 : 'fareenn://pay?pay=' + encodeURIComponent(pay);
+    var install = 'https://testflight.apple.com/join/QcU9x1Rf';
+    var what = to ? 'Send money to Wallet ID ' + to : 'Pay Merchant ID ' + pay;
+    document.addEventListener('DOMContentLoaded', function () {
+      var d = document.createElement('div');
+      d.id = 'fareenn-open-app';
+      d.innerHTML =
+        '<div style="position:fixed;inset:0;z-index:99999;background:#0D0D0D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center">' +
+        '<div style="width:72px;height:72px;border-radius:20px;background:#E60000;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;margin-bottom:18px">f</div>' +
+        '<div style="font-size:22px;font-weight:800;margin-bottom:6px">' + what + '</div>' +
+        '<div style="color:#9A9A9F;font-size:15px;margin-bottom:28px">Opens in the Fareenn app: enter the amount and send.</div>' +
+        '<a href="' + app + '" style="display:block;width:100%;max-width:340px;padding:16px 0;border-radius:100px;background:#E60000;color:#fff;font-weight:800;font-size:17px;text-decoration:none;margin-bottom:12px">Open in Fareenn</a>' +
+        '<a href="' + install + '" style="display:block;width:100%;max-width:340px;padding:16px 0;border-radius:100px;background:#2A2A2C;color:#fff;font-weight:700;font-size:16px;text-decoration:none">Get the app</a>' +
+        '</div>';
+      document.body.appendChild(d);
+      setTimeout(function () { location.href = app; }, 300);
+    });
+  })();
+  </script>
 </head>
 <body>
   <style>
