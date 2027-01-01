@@ -141,6 +141,10 @@ async function migrate() {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_topups_provider_ref
       ON payment_topups(gateway, provider_ref)
       WHERE provider_ref IS NOT NULL;
+    -- Top-up fee: amount is what the wallet receives; the customer is charged
+    -- total_charged = amount + fee (fee = TOPUP_FEE_PERCENT of amount).
+    ALTER TABLE payment_topups ADD COLUMN IF NOT EXISTS fee NUMERIC(18,2) NOT NULL DEFAULT 0;
+    ALTER TABLE payment_topups ADD COLUMN IF NOT EXISTS total_charged NUMERIC(18,2);
 
     CREATE TABLE IF NOT EXISTS virtual_accounts (
       id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),

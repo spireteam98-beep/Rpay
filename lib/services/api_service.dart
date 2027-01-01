@@ -525,6 +525,24 @@ class ApiService {
     throw ApiException(body['error'] as String? ?? 'Deposit request failed');
   }
 
+  /// The fee (in percent) added on top of every gateway top-up, as the
+  /// backend charges it. Falls back to 5 if the backend can't be reached.
+  static Future<double> topUpFeePercent() async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/payments/gateways'),
+            headers: _headers(authed: true),
+          )
+          .timeout(_timeout);
+      if (res.statusCode != 200) return 5;
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      return (body['feePercent'] as num?)?.toDouble() ?? 5;
+    } catch (_) {
+      return 5;
+    }
+  }
+
   /// Starts a payment gateway top-up and credits the wallet after verification.
   /// In backend sandbox mode, this returns an already-credited top-up.
   static Future<Map<String, dynamic>?> createTopUp({

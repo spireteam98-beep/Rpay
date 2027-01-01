@@ -61,6 +61,9 @@ const config = {
   network: (process.env.NETWORK || 'testnet').trim(),
   port: parseInt(process.env.PORT || '8080', 10),
   kesPerUsd: Number(process.env.KES_PER_USD || '129'),
+  // Fee added on top of every gateway top-up (card, M-Pesa, Waafi), as a
+  // percentage of the amount the wallet receives: top up $100, pay $105.
+  topUpFeePercent: Math.max(0, Number(process.env.TOPUP_FEE_PERCENT ?? '5') || 0),
   // Test phase: agent applications skip the email/phone/KYC gate so testers
   // can apply freely. Set REQUIRE_VERIFIED_AGENT_APPLY=true once ready to
   // enforce it again for real applicants — see routes/agents.js POST /.

@@ -86,6 +86,10 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
   bool _cardComplete = false;
   String _progressMessage = '';
 
+  /// Top-up fee in percent, added on top of the amount (the backend's
+  /// TOPUP_FEE_PERCENT). Shown before paying so the total is never a surprise.
+  double _feePercent = 5;
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +101,68 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
     // the name already on file from signup so Stripe still gets a billing
     // name without making the user retype it.
     _cardHolderController.text = context.read<KashAppState>().profileName;
+    ApiService.topUpFeePercent().then((percent) {
+      if (mounted) setState(() => _feePercent = percent);
+    });
+  }
+
+  double get _enteredAmount =>
+      widget.fixedAmount ??
+      double.tryParse(_amountController.text.trim()) ??
+      0;
+
+  double get _fee =>
+      double.parse((_enteredAmount * _feePercent / 100).toStringAsFixed(2));
+
+  String _money(double value) => '$_currency ${value.toStringAsFixed(2)}';
+
+  String get _feePercentLabel => _feePercent == _feePercent.roundToDouble()
+      ? _feePercent.toStringAsFixed(0)
+      : _feePercent.toString();
+
+  /// "Top-up fee / You pay / Wallet receives" summary under the inputs.
+  Widget _feeSummary() {
+    final amount = _enteredAmount;
+    Widget row(String label, String value, {bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: bold ? Colors.white : BybitPalette.muted2,
+                fontSize: 13,
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: bold ? 15 : 13,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: BybitPalette.surface2,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          row('Wallet receives', _money(amount)),
+          row('Top-up fee ($_feePercentLabel%)', _money(_fee)),
+          const Divider(height: 14, color: BybitPalette.hairline),
+          row('You pay', _money(amount + _fee), bold: true),
+        ],
+      ),
+    );
   }
 
   @override
@@ -189,6 +255,10 @@ class PaymentMethodFormState extends State<PaymentMethodForm> {
             onCompleteChanged:
                 (complete) => setState(() => _cardComplete = complete),
           ),
+        ],
+        if (_enteredAmount > 0 && _feePercent > 0) ...[
+          const SizedBox(height: 18),
+          _feeSummary(),
         ],
         const SizedBox(height: 28),
         if (_submitting || _awaitingApproval) ...[

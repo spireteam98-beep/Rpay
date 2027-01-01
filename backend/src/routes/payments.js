@@ -5,6 +5,7 @@ const { requireAuth } = require('../middleware/auth');
 const config = require('../config');
 const ledger = require('../services/ledger');
 const notify = require('../services/notify');
+const { topUpFee } = require('../services/pricing');
 
 const router = express.Router();
 
@@ -56,7 +57,7 @@ router.post('/webhooks/paystack', async (req, res, next) => {
       if (!topUp) return res.sendStatus(200);
 
       const paidMinor = Number(req.body?.data?.amount);
-      const expectedMinor = Math.round(Number(topUp.amount) * 100);
+      const expectedMinor = Math.round(chargedAmount(topUp) * 100);
       const paidCurrency = String(req.body?.data?.currency || '').toUpperCase();
       if (
         !Number.isFinite(paidMinor) ||
@@ -192,6 +193,11 @@ function cleanAmount(value) {
   return Number(amount.toFixed(2));
 }
 
+/** What the customer pays for a top-up: amount + fee. */
+function chargedAmount(topUp) {
+  return Number(topUp.total_charged ?? topUp.amount);
+}
+
 function balanceColumn(currency) {
   return currency === 'KES' ? 'kes_balance' : 'usd_balance';
 }
@@ -229,11 +235,12 @@ async function providerFetch(url, options) {
 }
 
 async function createTopUp(client, userId, gateway, currency, amount, phone, metadata = {}) {
+  const { fee, total } = topUpFee(amount);
   const inserted = await client.query(
-    `INSERT INTO payment_topups (user_id, gateway, currency, amount, phone, metadata)
-     VALUES ($1,$2,$3,$4,$5,$6)
+    `INSERT INTO payment_topups (user_id, gateway, currency, amount, fee, total_charged, phone, metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
      RETURNING *`,
-    [userId, gateway, currency, amount, phone || null, JSON.stringify(metadata)],
+    [userId, gateway, currency, amount, fee, total, phone || null, JSON.stringify(metadata)],
   );
   return inserted.rows[0];
 }
@@ -285,14 +292,20 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
   ).rows[0];
 
   const usd = amountUsd(Number(topUp.amount), topUp.currency);
+  const totalUsd = amountUsd(chargedAmount(topUp), topUp.currency);
+  const feeUsd = Number((totalUsd - usd).toFixed(2));
+  const entries = [
+    { accountName: `${GATEWAY_RAIL[topUp.gateway]} settlement`, direction: 'debit', amountUsd: totalUsd, memo: topUp.provider_ref || topUp.id },
+    { accountName: `Customer ${topUp.currency} wallet`, direction: 'credit', amountUsd: usd, memo: `${topUp.amount} ${topUp.currency} credited` },
+  ];
+  if (feeUsd > 0) {
+    entries.push({ accountName: 'Top-up fee revenue', direction: 'credit', amountUsd: feeUsd, memo: `${topUp.fee} ${topUp.currency} fee` });
+  }
   await ledger.postWithClient(
     client,
     topUp.user_id,
     { title: `${GATEWAY_RAIL[topUp.gateway]} top-up`, rail: GATEWAY_RAIL[topUp.gateway] },
-    [
-      { accountName: `${GATEWAY_RAIL[topUp.gateway]} settlement`, direction: 'debit', amountUsd: usd, memo: topUp.provider_ref || topUp.id },
-      { accountName: `Customer ${topUp.currency} wallet`, direction: 'credit', amountUsd: usd, memo: `${topUp.amount} ${topUp.currency} credited` },
-    ],
+    entries,
   );
 
   return { topUp: credited, credited: true, alreadyCredited: false };
@@ -320,6 +333,8 @@ function publicTopUp(topUp) {
     rail: GATEWAY_RAIL[topUp.gateway],
     currency: topUp.currency,
     amount: Number(topUp.amount),
+    fee: Number(topUp.fee || 0),
+    totalCharged: chargedAmount(topUp),
     amountUsd: amountUsd(Number(topUp.amount), topUp.currency),
     providerRef: topUp.provider_ref,
     providerStatus: topUp.provider_status,
@@ -332,6 +347,7 @@ function publicTopUp(topUp) {
 router.get('/gateways', (_req, res) => {
   res.json({
     sandbox: config.paymentSandbox,
+    feePercent: config.topUpFeePercent,
     gateways: [
       { gateway: 'STRIPE', rail: 'Card', currencies: ['USD', 'KES'] },
       { gateway: 'PAYSTACK', rail: 'M-Pesa', currencies: ['KES'] },
@@ -405,7 +421,7 @@ router.post('/topups', async (req, res, next) => {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: new URLSearchParams({
-          amount: String(Math.round(amount * 100)),
+          amount: String(Math.round(chargedAmount(topUp) * 100)),
           currency: currency.toLowerCase(),
           'payment_method_types[0]': 'card',
           'metadata[topUpId]': topUp.id,
@@ -433,7 +449,7 @@ router.post('/topups', async (req, res, next) => {
         },
         body: JSON.stringify({
           email: req.body?.email || undefined,
-          amount: Math.round(amount * 100),
+          amount: Math.round(chargedAmount(topUp) * 100),
           currency: 'KES',
           mobile_money: {
             phone: normalizeKenyaPhone(phone),
@@ -444,6 +460,8 @@ router.post('/topups', async (req, res, next) => {
             userId: req.userId,
             currency,
             amount,
+            fee: Number(topUp.fee),
+            totalCharged: chargedAmount(topUp),
             wallet: 'KES',
           },
         }),
@@ -478,9 +496,9 @@ router.post('/topups', async (req, res, next) => {
           transactionInfo: {
             referenceId,
             invoiceId: requestId,
-            amount: String(amount),
+            amount: String(chargedAmount(topUp)),
             currency,
-            description: `Fareenn ${currency} wallet top-up`,
+            description: `Fareenn ${currency} wallet top-up (incl. fee)`,
           },
         },
         customMetadata: { topUpId: topUp.id, userId: req.userId },

@@ -52,7 +52,17 @@ function withdrawalFee(amount, currency) {
   return currency === 'KES' ? feeKes : feeKes / config.kesPerUsd;
 }
 
+/**
+ * Top-up fee, added on top of the amount the wallet receives. Returns the
+ * fee and the total the customer pays, both rounded to 2 decimals.
+ */
+function topUpFee(amount) {
+  const fee = Number(((amount * config.topUpFeePercent) / 100).toFixed(2));
+  return { fee, total: Number((amount + fee).toFixed(2)) };
+}
+
 module.exports = {
+  topUpFee,
   withdrawalFee,
   withdrawalFeeKes,
   MIN_WITHDRAWAL_KES,
