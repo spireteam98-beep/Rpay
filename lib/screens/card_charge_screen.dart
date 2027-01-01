@@ -14,16 +14,23 @@ import 'receipt_screen.dart';
 
 enum _Stage { amount, tap, phone, pin, charging, done }
 
+/// How the customer pays at the merchant's phone. The two can't run at
+/// once: while Android reads NFC cards it stops answering as a tag, so a
+/// customer's phone finds nothing. The merchant picks one.
+enum ChargeMethod { card, phone }
+
 /// Merchant point of sale for Fareenn tap cards: enter the amount, the
 /// customer taps their card on this phone and enters their PIN, and the
 /// money moves from their wallet to the merchant.
 class CardChargeScreen extends StatefulWidget {
   final String merchantId;
   final String merchantName;
+  final ChargeMethod initialMethod;
   const CardChargeScreen({
     super.key,
     required this.merchantId,
     required this.merchantName,
+    this.initialMethod = ChargeMethod.card,
   });
 
   @override
@@ -32,6 +39,7 @@ class CardChargeScreen extends StatefulWidget {
 
 class _CardChargeScreenState extends State<CardChargeScreen> {
   _Stage _stage = _Stage.amount;
+  late ChargeMethod _method = widget.initialMethod;
   String _amount = '';
   String _currency = 'USD';
   String _pin = '';
@@ -67,6 +75,9 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
       _stage = _Stage.phone;
       _error = null;
     });
+    // A card read left running keeps Android in reader mode, which turns
+    // off the tag the customer's phone is looking for.
+    NfcService.stop();
     try {
       final session = await ApiService.tapStartSession(
         merchantId: widget.merchantId,
@@ -295,7 +306,7 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: BybitPalette.bg,
-      appBar: BybitSubHeader('Charge a card · ${widget.merchantName}'),
+      appBar: BybitSubHeader('Take payment · ${widget.merchantName}'),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -366,6 +377,8 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
               ),
           ],
         ),
+        const SizedBox(height: 14),
+        _methodToggle(),
         const Spacer(),
         const Text(
           'Amount to charge',
@@ -388,36 +401,52 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
         _keypad(withDot: true),
         const SizedBox(height: 14),
         BybitPrimaryButton(
-          label: 'Tap card to pay',
+          label:
+              _method == ChargeMethod.card
+                  ? 'Wait for card tap'
+                  : 'Wait for phone tap',
           enabled: _value > 0,
-          onTap: _startTap,
+          onTap: _method == ChargeMethod.card ? _startTap : _startPhone,
         ),
         const SizedBox(height: 10),
-        TouchScale(
-          onTap: _value > 0 ? _startPhone : null,
+        Text(
+          _method == ChargeMethod.card
+              ? 'The customer holds their Fareenn card on this phone.'
+              : "The customer opens Fareenn → Pay → Tap merchant's phone.",
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: BybitPalette.muted, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  /// NFC card or phone: one at a time (see [ChargeMethod]).
+  Widget _methodToggle() {
+    Widget option(ChargeMethod m, IconData icon, String label) {
+      final on = _method == m;
+      return Expanded(
+        child: TouchScale(
+          onTap: () => setState(() {
+            _method = m;
+            _error = null;
+          }),
           child: Container(
-            width: double.infinity,
-            height: 52,
+            height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: BybitPalette.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: BybitPalette.accent.withAlpha(120)),
+              color: on ? BybitPalette.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.phonelink_ring_rounded,
-                  color: _value > 0 ? Colors.white : BybitPalette.muted,
-                  size: 20,
-                ),
+                Icon(icon, size: 19, color: on ? Colors.white : BybitPalette.muted),
                 const SizedBox(width: 8),
                 Text(
-                  'Tap phone to pay',
+                  label,
                   style: TextStyle(
-                    color: _value > 0 ? Colors.white : BybitPalette.muted,
-                    fontSize: 15.5,
+                    color: on ? Colors.white : BybitPalette.muted,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -425,7 +454,21 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
             ),
           ),
         ),
-      ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: BybitPalette.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          option(ChargeMethod.card, Icons.contactless_outlined, 'NFC card'),
+          option(ChargeMethod.phone, Icons.phonelink_ring_rounded, 'Phone'),
+        ],
+      ),
     );
   }
 
@@ -467,7 +510,7 @@ class _CardChargeScreenState extends State<CardChargeScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Customer: open Fareenn → Tap to pay and hold\nyour phone against this one.',
+          "Customer: open Fareenn → Pay → Tap merchant's phone,\nthen hold the phones back to back.",
           textAlign: TextAlign.center,
           style: TextStyle(color: BybitPalette.muted, fontSize: 14.5, height: 1.4),
         ),
