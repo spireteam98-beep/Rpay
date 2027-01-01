@@ -187,7 +187,7 @@ const List<KashAccount> kashAccounts = [
     status: 'Active',
     icon: Icons.currency_exchange_rounded,
     accent: Color(0xFF26A17B),
-    rails: ['Convert', 'Fareenn transfer', 'Pay'],
+    rails: ['Deposit', 'Withdraw', 'Convert', 'Pay'],
     transactions: [],
   ),
   KashAccount(
@@ -201,7 +201,7 @@ const List<KashAccount> kashAccounts = [
     status: 'Active',
     icon: Icons.currency_exchange_rounded,
     accent: Color(0xFF2775CA),
-    rails: ['Convert', 'Fareenn transfer', 'Pay'],
+    rails: ['Deposit', 'Withdraw', 'Convert', 'Pay'],
     transactions: [],
   ),
   // Hidden for now — Binance custody sub-account, coming in a later phase.

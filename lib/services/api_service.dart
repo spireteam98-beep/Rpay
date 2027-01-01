@@ -408,6 +408,49 @@ class ApiService {
     }
   }
 
+  // ── Real USDT / USDC through Fareenn's Binance account ─────────────────
+  // Only reached in builds with STABLECOIN_FEATURES=true.
+
+  /// Networks, fees and minimums for Deposit / Withdraw.
+  static Future<Map<String, dynamic>> stablecoinChain() =>
+      _authedGetJson('stablecoins/chain');
+
+  /// Starts a deposit: returns the address and the EXACT amount to send.
+  static Future<Map<String, dynamic>> stablecoinDeposit({
+    required String asset,
+    required String network,
+    required double amount,
+  }) async =>
+      (await _authedPostJson('stablecoins/deposits', {
+            'asset': asset,
+            'network': network,
+            'amount': amount,
+          }))['deposit']
+          as Map<String, dynamic>;
+
+  static Future<List<dynamic>> stablecoinDeposits() async =>
+      ((await _authedGetJson('stablecoins/deposits'))['deposits'] as List?) ??
+      const [];
+
+  static Future<Map<String, dynamic>> stablecoinWithdraw({
+    required String asset,
+    required String network,
+    required String address,
+    required double amount,
+  }) async =>
+      (await _authedPostJson('stablecoins/withdrawals', {
+            'asset': asset,
+            'network': network,
+            'address': address,
+            'amount': amount,
+          }))['withdrawal']
+          as Map<String, dynamic>;
+
+  static Future<List<dynamic>> stablecoinWithdrawals() async =>
+      ((await _authedGetJson('stablecoins/withdrawals'))['withdrawals']
+          as List?) ??
+      const [];
+
   /// Converts between the user's own USD and KES wallets at the fixed rate.
   /// Returns the response body (from/to/amount/convertedAmount/kesPerUsd) or
   /// throws [ApiException] with the backend's error message.

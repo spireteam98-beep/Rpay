@@ -69,6 +69,9 @@ app.use((err, _req, res, _next) => {
 
 migrate()
   .then(() => {
+    // Real USDT / USDC: follow Binance deposits and withdrawals every minute
+    // (does nothing until the Binance key is set).
+    require('./services/stablecoinChain').startSync(require('./db').pool);
     app.listen(config.port, () => {
       console.log(`\nFareenn API listening on http://localhost:${config.port}`);
       console.log(`Network: ${config.network} — custody: HD wallet (BIP44)\n`);

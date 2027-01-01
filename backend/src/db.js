@@ -652,6 +652,10 @@ async function migrate() {
       updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     INSERT INTO stablecoin_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+    -- Test phase: only these Wallet IDs may convert into USDT / USDC.
+    ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS testers_only BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS tester_wallets TEXT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE stablecoin_settings ADD COLUMN IF NOT EXISTS withdrawals_need_approval BOOLEAN NOT NULL DEFAULT TRUE;
 
     CREATE TABLE IF NOT EXISTS stablecoin_balances (
       user_id  UUID NOT NULL REFERENCES users(id),
@@ -676,6 +680,55 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS idx_stablecoin_trades_user ON stablecoin_trades(user_id, created_at DESC);
     -- TRUE when converted behind the scenes to cover a payment.
     ALTER TABLE stablecoin_trades ADD COLUMN IF NOT EXISTS auto BOOLEAN NOT NULL DEFAULT FALSE;
+
+    -- Real USDT / USDC arriving on Fareenn's Binance account. One shared
+    -- address per network, so each deposit is announced first ("intent")
+    -- with an exact amount (unique cents) that identifies the customer.
+    CREATE TABLE IF NOT EXISTS stablecoin_deposit_intents (
+      id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id     UUID NOT NULL REFERENCES users(id),
+      asset       TEXT NOT NULL CHECK (asset IN ('USDT','USDC')),
+      network     TEXT NOT NULL,
+      amount      NUMERIC(18,2) NOT NULL CHECK (amount > 0),
+      status      TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','CREDITED','EXPIRED','CANCELLED')),
+      expires_at  TIMESTAMPTZ NOT NULL,
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_sc_intents_open ON stablecoin_deposit_intents(asset, network, amount) WHERE status = 'OPEN';
+    CREATE INDEX IF NOT EXISTS idx_sc_intents_user ON stablecoin_deposit_intents(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS stablecoin_deposits (
+      id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      binance_id   TEXT NOT NULL UNIQUE,
+      user_id      UUID REFERENCES users(id),
+      intent_id    UUID REFERENCES stablecoin_deposit_intents(id),
+      asset        TEXT NOT NULL,
+      network      TEXT NOT NULL,
+      amount       NUMERIC(18,6) NOT NULL,
+      tx_id        TEXT,
+      status       TEXT NOT NULL CHECK (status IN ('CREDITED','UNMATCHED')),
+      credited_by  UUID REFERENCES users(id),
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS stablecoin_withdrawals (
+      id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id      UUID NOT NULL REFERENCES users(id),
+      asset        TEXT NOT NULL CHECK (asset IN ('USDT','USDC')),
+      network      TEXT NOT NULL,
+      address      TEXT NOT NULL,
+      amount       NUMERIC(18,2) NOT NULL CHECK (amount > 0),
+      network_fee  NUMERIC(18,6) NOT NULL DEFAULT 0,
+      status       TEXT NOT NULL CHECK (status IN ('PENDING_APPROVAL','SENDING','SENT','FAILED','REJECTED')),
+      binance_id   TEXT,
+      tx_id        TEXT,
+      error        TEXT,
+      reviewed_by  UUID REFERENCES users(id),
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_sc_withdrawals_user ON stablecoin_withdrawals(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_sc_withdrawals_status ON stablecoin_withdrawals(status);
 
     CREATE TABLE IF NOT EXISTS agent_fx_offers (
       id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),

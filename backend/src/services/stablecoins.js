@@ -18,6 +18,7 @@
  */
 const config = require('../config');
 const ledger = require('./ledger');
+const reserve = require('./stablecoinReserve');
 
 const ASSETS = ['USDT', 'USDC'];
 const FIAT = ['USD', 'KES'];
@@ -44,8 +45,23 @@ async function getSettings(db) {
     spreadPercent: Number(row.spread_percent ?? 1),
     minUsd: Number(row.min_usd ?? 1),
     dailyLimitUsd: Number(row.daily_limit_usd ?? 1000),
+    testersOnly: row.testers_only !== false,
+    testerWallets: Array.isArray(row.tester_wallets) ? row.tester_wallets : [],
+    withdrawalsNeedApproval: row.withdrawals_need_approval !== false,
     updatedAt: row.updated_at || null,
   };
+}
+
+/**
+ * May this customer convert INTO coins? While testersOnly is on, only the
+ * Wallet IDs on the admin's tester list may. Anyone already holding coins
+ * can always convert them out or spend them.
+ */
+async function mayBuy(db, userId, settings) {
+  if (!settings.enabled) return false;
+  if (!settings.testersOnly) return true;
+  const w = (await db.query('SELECT wallet_number FROM users WHERE id = $1', [userId])).rows[0]?.wallet_number;
+  return Boolean(w) && settings.testerWallets.includes(w);
 }
 
 function normalise({ side, asset, currency, amount }) {
@@ -132,8 +148,12 @@ async function overview(db, userId) {
     db.query('SELECT usd_balance, kes_balance FROM users WHERE id = $1', [userId]),
   ]);
   const u = user.rows[0] || {};
+  const canBuy = await mayBuy(db, userId, settings);
+  const holds = ASSETS.some((a) => bal[a] > 0);
   return {
-    available: settings.enabled,
+    // Shown in the app for testers, and for anyone who still holds coins.
+    available: settings.enabled && (canBuy || holds),
+    canBuy,
     assets: ASSETS.map((a) => ({ asset: a, balance: bal[a], usdValue: bal[a] })),
     fiat: { USD: Number(u.usd_balance || 0), KES: Number(u.kes_balance || 0) },
     spreadPercent: settings.spreadPercent,
@@ -148,6 +168,9 @@ async function quote(db, userId, input) {
   const settings = await getSettings(db);
   if (!settings.enabled) throw new TradeError(403, 'USDT and USDC are not available yet');
   const q = price(input, settings);
+  if (q.side === 'BUY' && !(await mayBuy(db, userId, settings))) {
+    throw new TradeError(403, 'USDT and USDC are only open to testers for now');
+  }
   checkLimits(q, settings, await usedTodayUsd(db, userId));
   return q;
 }
@@ -187,6 +210,13 @@ async function tradeInTx(client, userId, input, opts = {}) {
     if (!user) throw new TradeError(404, 'User not found');
     if (user.suspended_at) throw new TradeError(403, 'This account has been suspended');
     if (!opts.auto) checkLimits(q, settings, await usedTodayUsd(client, userId));
+    if (q.side === 'BUY') {
+      if (!(await mayBuy(client, userId, settings))) {
+        throw new TradeError(403, 'USDT and USDC are only open to testers for now');
+      }
+      // Real coins on Fareenn's Binance account must cover everything owed.
+      await reserve.assertCovered(client, q.asset, q.coinAmount, (st, msg) => new TradeError(st, msg));
+    }
 
     const fiatCol = q.currency === 'USD' ? 'usd_balance' : 'kes_balance';
     await client.query(
@@ -359,11 +389,22 @@ async function adminReport(db) {
       spreadEarnedUsd: round2(Number(buys ? buys.spread_all : 0) + Number(sells ? sells.spread_all : 0)),
     };
   });
+  const r = await reserve.reserves({ fresh: true });
   return {
     settings,
     assets,
     // Fareenn must hold at least this many real coins on its exchange account.
     mustHold: Object.fromEntries(assets.map((a) => [a.asset, a.customerHoldings])),
+    // What the Binance account actually holds right now.
+    reserve: {
+      mode: r.mode,
+      ok: r.ok,
+      error: r.error || null,
+      held: r.balances,
+      covered: r.balances
+        ? Object.fromEntries(assets.map((a) => [a.asset, r.balances[a.asset] + 0.001 >= a.customerHoldings]))
+        : null,
+    },
   };
 }
 
@@ -374,7 +415,17 @@ async function updateSettings(db, adminId, body) {
     spreadPercent: body.spreadPercent === undefined ? current.spreadPercent : Number(body.spreadPercent),
     minUsd: body.minUsd === undefined ? current.minUsd : Number(body.minUsd),
     dailyLimitUsd: body.dailyLimitUsd === undefined ? current.dailyLimitUsd : Number(body.dailyLimitUsd),
+    testersOnly: body.testersOnly === undefined ? current.testersOnly : body.testersOnly !== false,
+    testerWallets: body.testerWallets === undefined
+      ? current.testerWallets
+      : [...new Set((Array.isArray(body.testerWallets) ? body.testerWallets : []).map((w) => String(w).trim()).filter(Boolean))],
+    withdrawalsNeedApproval: body.withdrawalsNeedApproval === undefined
+      ? current.withdrawalsNeedApproval
+      : body.withdrawalsNeedApproval !== false,
   };
+  if (next.testerWallets.length > 200 || next.testerWallets.some((w) => !/^\d{1,12}$/.test(w))) {
+    throw new TradeError(400, 'testerWallets must be a list of Wallet IDs (digits)');
+  }
   if (!Number.isFinite(next.spreadPercent) || next.spreadPercent < 0 || next.spreadPercent >= 20) {
     throw new TradeError(400, 'spreadPercent must be between 0 and 20');
   }
@@ -384,13 +435,14 @@ async function updateSettings(db, adminId, body) {
   }
   await db.query(
     `UPDATE stablecoin_settings SET enabled = $1, spread_percent = $2, min_usd = $3,
-            daily_limit_usd = $4, updated_by = $5, updated_at = now() WHERE id = 1`,
-    [next.enabled, next.spreadPercent, next.minUsd, next.dailyLimitUsd, adminId],
+            daily_limit_usd = $4, testers_only = $6, tester_wallets = $7, withdrawals_need_approval = $8,
+            updated_by = $5, updated_at = now() WHERE id = 1`,
+    [next.enabled, next.spreadPercent, next.minUsd, next.dailyLimitUsd, adminId, next.testersOnly, next.testerWallets, next.withdrawalsNeedApproval],
   );
   return getSettings(db);
 }
 
 module.exports = {
   ASSETS, RAIL, TradeError,
-  getSettings, price, overview, quote, trade, tradeInTx, coverShortfall, listTrades, adminReport, updateSettings,
+  getSettings, mayBuy, price, overview, quote, trade, tradeInTx, coverShortfall, listTrades, adminReport, updateSettings,
 };

@@ -6,6 +6,8 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart';
 import '../widgets/touch_scale.dart';
 import 'send_money_screen.dart';
+import 'stablecoin_transfer_screens.dart';
+import 'wallet_screen.dart' show showConvertSheet;
 
 class AccountDetailScreen extends StatelessWidget {
   final KashAccount account;
@@ -109,6 +111,44 @@ class AccountDetailScreen extends StatelessWidget {
   }
 
   Widget _actions(BuildContext context, KashAccount account) {
+    // USDT / USDC: real coins in and out, or convert to USD / KES.
+    if (stablecoinAccountTypes.contains(account.type)) {
+      final asset = account.currency;
+      return Row(
+        children: [
+          Expanded(
+            child: _action(
+              context,
+              Icons.south_rounded,
+              'Deposit',
+              () => Navigator.of(
+                context,
+              ).push(kashRoute(StablecoinDepositScreen(asset: asset))),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _action(
+              context,
+              Icons.north_east_rounded,
+              'Withdraw',
+              () => Navigator.of(
+                context,
+              ).push(kashRoute(StablecoinWithdrawScreen(asset: asset))),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _action(
+              context,
+              Icons.sync_alt_rounded,
+              'Convert',
+              () => showConvertSheet(context),
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(

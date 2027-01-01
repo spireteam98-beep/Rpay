@@ -9,6 +9,7 @@ const express = require('express');
 const { pool } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const stablecoins = require('../services/stablecoins');
+const chain = require('../services/stablecoinChain');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -41,6 +42,57 @@ router.get('/trades', async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
     res.json({ trades: await stablecoins.listTrades(pool, req.userId, limit) });
+  } catch (err) {
+    fail(res, next, err);
+  }
+});
+
+// ── Real USDT / USDC in and out (through Fareenn's Binance account) ──
+
+/** GET /stablecoins/chain — networks, fees, minimums for Deposit / Withdraw. */
+router.get('/chain', async (req, res, next) => {
+  try {
+    res.json(await chain.options(pool, req.userId));
+  } catch (err) {
+    fail(res, next, err);
+  }
+});
+
+/**
+ * POST /stablecoins/deposits { asset, network, amount } — start a deposit.
+ * Returns the address and the EXACT amount to send (unique cents).
+ */
+router.post('/deposits', async (req, res, next) => {
+  try {
+    res.status(201).json({ deposit: await chain.createDepositIntent(pool, req.userId, req.body || {}) });
+  } catch (err) {
+    fail(res, next, err);
+  }
+});
+
+/** GET /stablecoins/deposits — the customer's deposits (checks Binance first). */
+router.get('/deposits', async (req, res, next) => {
+  try {
+    await chain.syncDeposits(pool).catch((e) => console.warn('[stablecoins] sync:', e.message));
+    res.json({ deposits: await chain.listDeposits(pool, req.userId) });
+  } catch (err) {
+    fail(res, next, err);
+  }
+});
+
+/** POST /stablecoins/withdrawals { asset, network, address, amount } */
+router.post('/withdrawals', async (req, res, next) => {
+  try {
+    res.status(201).json({ withdrawal: await chain.requestWithdrawal(pool, req.userId, req.body || {}) });
+  } catch (err) {
+    fail(res, next, err);
+  }
+});
+
+/** GET /stablecoins/withdrawals — the customer's withdrawals. */
+router.get('/withdrawals', async (req, res, next) => {
+  try {
+    res.json({ withdrawals: await chain.listWithdrawals(pool, req.userId) });
   } catch (err) {
     fail(res, next, err);
   }

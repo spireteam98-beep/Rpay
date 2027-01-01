@@ -35,7 +35,7 @@ const round2 = (v) => Math.round(Number(v) * 100) / 100;
 
 async function listActivity(db, userId, limit = 50) {
   const rate = Number(config.kesPerUsd) || 129;
-  const [topups, p2p, shop, mobile, ledgerRows, referrals, coins] = await Promise.all([
+  const [topups, p2p, shop, mobile, ledgerRows, referrals, coins, coinIn, coinOut] = await Promise.all([
     db.query(
       `SELECT id, gateway, currency, amount, fee, COALESCE(credited_at, created_at) AS at
          FROM payment_topups WHERE user_id = $1 AND status = 'SUCCEEDED'
@@ -92,6 +92,16 @@ async function listActivity(db, userId, limit = 50) {
         ORDER BY created_at DESC LIMIT $2`,
       [userId, limit],
     ),
+    db.query(
+      `SELECT id, asset, network, amount, created_at AS at FROM stablecoin_deposits
+        WHERE user_id = $1 AND status = 'CREDITED' ORDER BY created_at DESC LIMIT $2`,
+      [userId, limit],
+    ),
+    db.query(
+      `SELECT id, asset, network, amount, network_fee, status, created_at AS at FROM stablecoin_withdrawals
+        WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [userId, limit],
+    ),
   ]);
 
   const items = [];
@@ -113,6 +123,27 @@ async function listActivity(db, userId, limit = 50) {
       title: 'Referral reward', subtitle: `${r.friend_name} topped up`,
       amount: round2(r.amount), currency: r.currency,
       fee: null, status: 'Completed', at: r.at,
+    });
+  }
+
+  for (const d of coinIn.rows) {
+    items.push({
+      id: `stablecoin-in:${d.id}`, kind: 'topup', direction: 'in',
+      title: `Deposit ${d.asset}`, subtitle: `From an outside wallet (${d.network})`,
+      amount: round2(d.amount), currency: d.asset, status: 'Completed', at: d.at,
+    });
+  }
+  for (const w of coinOut.rows) {
+    const status = {
+      PENDING_APPROVAL: 'Pending', SENDING: 'Processing', SENT: 'Completed', FAILED: 'Failed', REJECTED: 'Rejected',
+    }[w.status] || w.status;
+    items.push({
+      id: `stablecoin-out:${w.id}`, kind: 'transfer', direction: 'out',
+      title: `Withdraw ${w.asset}`,
+      subtitle: ['FAILED', 'REJECTED'].includes(w.status)
+        ? 'Returned to your balance'
+        : `To an outside wallet (${w.network})`,
+      amount: round2(w.amount), currency: w.asset, status, at: w.at,
     });
   }
 

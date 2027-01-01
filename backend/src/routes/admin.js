@@ -1769,7 +1769,10 @@ router.get('/stablecoins', async (_req, res, next) => {
   }
 });
 
-/** POST /admin/stablecoins/settings { enabled?, spreadPercent?, minUsd?, dailyLimitUsd? } */
+/**
+ * POST /admin/stablecoins/settings { enabled?, spreadPercent?, minUsd?,
+ *   dailyLimitUsd?, testersOnly?, testerWallets?: ['0001', …], withdrawalsNeedApproval? }
+ */
 router.post('/stablecoins/settings', async (req, res, next) => {
   try {
     const settings = await stablecoins.updateSettings(pool, req.userId, req.body || {});
@@ -1777,6 +1780,54 @@ router.post('/stablecoins/settings', async (req, res, next) => {
   } catch (err) {
     if (err instanceof stablecoins.TradeError) return res.status(err.status).json({ error: err.message });
     next(err);
+  }
+});
+
+const stablecoinChain = require('../services/stablecoinChain');
+
+function stablecoinFail(res, next, err) {
+  if (err instanceof stablecoins.TradeError) return res.status(err.status).json({ error: err.message });
+  return next(err);
+}
+
+/** GET /admin/stablecoins/queue — withdrawals to approve, unmatched deposits. */
+router.get('/stablecoins/queue', async (_req, res, next) => {
+  try {
+    await stablecoinChain.syncDeposits(pool, { force: true }).catch((e) => console.warn('[stablecoins] sync:', e.message));
+    await stablecoinChain.syncWithdrawals(pool).catch((e) => console.warn('[stablecoins] sync:', e.message));
+    res.json(await stablecoinChain.adminQueue(pool));
+  } catch (err) {
+    stablecoinFail(res, next, err);
+  }
+});
+
+/** POST /admin/stablecoins/withdrawals/:id/approve — send it through Binance. */
+router.post('/stablecoins/withdrawals/:id/approve', async (req, res, next) => {
+  try {
+    const w = await stablecoinChain.send(pool, req.params.id, req.userId);
+    res.json({ withdrawal: w });
+  } catch (err) {
+    stablecoinFail(res, next, err);
+  }
+});
+
+/** POST /admin/stablecoins/withdrawals/:id/reject { reason } — coins go back. */
+router.post('/stablecoins/withdrawals/:id/reject', async (req, res, next) => {
+  try {
+    const w = await stablecoinChain.rejectWithdrawal(pool, req.userId, req.params.id, req.body?.reason);
+    res.json({ withdrawal: w });
+  } catch (err) {
+    stablecoinFail(res, next, err);
+  }
+});
+
+/** POST /admin/stablecoins/deposits/:id/credit { walletId } — credit an unmatched deposit. */
+router.post('/stablecoins/deposits/:id/credit', async (req, res, next) => {
+  try {
+    const r = await stablecoinChain.adminCreditDeposit(pool, req.userId, req.params.id, req.body?.walletId);
+    res.json(r);
+  } catch (err) {
+    stablecoinFail(res, next, err);
   }
 });
 
