@@ -1323,6 +1323,79 @@ async function migrate() {
     );
   `);
 
+  // Digital banking: sub-accounts, card orders for them, and prepaid monthly bills.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dbank_subaccounts (
+      id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id      UUID NOT NULL REFERENCES users(id),
+      name         TEXT NOT NULL,
+      purpose      TEXT,
+      color        INT NOT NULL DEFAULT 0,
+      balance_usd  NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (balance_usd >= 0),
+      closed_at    TIMESTAMPTZ,
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_sub_user ON dbank_subaccounts(user_id);
+    CREATE TABLE IF NOT EXISTS dbank_subaccount_tx (
+      id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      subaccount_id  UUID NOT NULL REFERENCES dbank_subaccounts(id),
+      kind           TEXT NOT NULL,
+      amount_usd     NUMERIC(18,2) NOT NULL,
+      note           TEXT,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_subtx ON dbank_subaccount_tx(subaccount_id, created_at);
+    CREATE TABLE IF NOT EXISTS dbank_card_orders (
+      id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id         UUID NOT NULL REFERENCES users(id),
+      subaccount_id   UUID NOT NULL REFERENCES dbank_subaccounts(id),
+      card_type       TEXT NOT NULL CHECK (card_type IN ('VIRTUAL','PHYSICAL')),
+      name_on_card    TEXT NOT NULL,
+      phone           TEXT,
+      address         TEXT,
+      city            TEXT,
+      status          TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED','ISSUED','REJECTED','CANCELLED')),
+      last4           TEXT,
+      admin_note      TEXT,
+      reviewed_by     UUID REFERENCES users(id),
+      reviewed_at     TIMESTAMPTZ,
+      created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_cards_user ON dbank_card_orders(user_id);
+    CREATE TABLE IF NOT EXISTS dbank_bills (
+      id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id             UUID NOT NULL REFERENCES users(id),
+      title               TEXT NOT NULL,
+      category            TEXT NOT NULL DEFAULT 'Other',
+      company             TEXT,
+      account_ref         TEXT,
+      method              TEXT NOT NULL,
+      payee               TEXT,
+      monthly_usd         NUMERIC(18,2) NOT NULL CHECK (monthly_usd > 0),
+      months              INT NOT NULL CHECK (months BETWEEN 1 AND 12),
+      day_of_month        INT NOT NULL CHECK (day_of_month BETWEEN 1 AND 28),
+      first_due_date      DATE NOT NULL,
+      total_usd           NUMERIC(18,2) NOT NULL,
+      fund_subaccount_id  UUID REFERENCES dbank_subaccounts(id),
+      status              TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','DONE','CANCELLED')),
+      created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_dbank_bills_user ON dbank_bills(user_id);
+    CREATE TABLE IF NOT EXISTS dbank_bill_payments (
+      id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      bill_id          UUID NOT NULL REFERENCES dbank_bills(id),
+      seq              INT NOT NULL,
+      due_date         DATE NOT NULL,
+      amount_usd       NUMERIC(18,2) NOT NULL,
+      status           TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','PAID','REFUNDED')),
+      proof_image      TEXT,
+      proof_reference  TEXT,
+      paid_at          TIMESTAMPTZ,
+      paid_by          UUID REFERENCES users(id),
+      UNIQUE (bill_id, seq)
+    );
+  `);
+
   console.log('[db] schema ready');
 }
 

@@ -11,6 +11,8 @@ import '../widgets/pin_verification_sheet.dart';
 import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
 
+part 'digital_banking_home.dart';
+
 // ─────────────────────────────────────────────────────────────────────────
 // Digital banking: yearly spending plan, budgets, savings / investment
 // goals and planned loans. Opt-in: the customer allows access first.
@@ -113,31 +115,12 @@ class _Panel extends StatelessWidget {
 
 class _Title extends StatelessWidget {
   final String text;
-  final String? action;
-  final VoidCallback? onAction;
-  const _Title(this.text, {this.action, this.onAction});
+  const _Title(this.text);
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 24, 2, 12),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
-          ),
-        ),
-        if (action != null)
-          GestureDetector(
-            onTap: onAction,
-            child: Text(
-              action!,
-              style: const TextStyle(color: BybitPalette.accentSoft, fontWeight: FontWeight.w800),
-            ),
-          ),
-      ],
-    ),
+    child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
   );
 }
 
@@ -515,6 +498,8 @@ class _ConsentScreenState extends State<_ConsentScreen> {
             ),
             const SizedBox(height: 22),
             _feature(Icons.calendar_month_rounded, _blue, 'Plan your year', 'School, rent, electricity… what, where, when and which company.'),
+            _feature(Icons.account_balance_wallet_rounded, _teal, 'Sub-accounts and cards', 'Keep money apart for school, rent or savings, and order a virtual or physical card for each.'),
+            _feature(Icons.receipt_long_rounded, _gold, 'Prepaid bills', 'Pay a monthly bill months ahead. We pay it each month and send you the proof.'),
             _feature(Icons.pie_chart_rounded, _gold, 'Budgets', 'A monthly limit per category, and a warning when a plan goes over.'),
             _feature(Icons.trending_up_rounded, _teal, 'Savings & investment goals', 'See when you reach each goal with what you put away each month.'),
             _feature(Icons.request_quote_rounded, BybitPalette.accentSoft, 'Planned loans', 'Borrow for a plan. We pay each item for you by M-Pesa, EVC, card, crypto, cash or Fareenn, and send you the proof.'),
@@ -525,7 +510,8 @@ class _ConsentScreenState extends State<_ConsentScreen> {
                 children: [
                   const Text('Before you allow access', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
-                  _term('Fareenn keeps your plans, budgets and goals to show them to you. We never share them or sell them.'),
+                  _term('Fareenn keeps your plans, budgets, goals, sub-accounts and bills to show them to you. We never share them or sell them.'),
+                  _term('Money in a sub-account or set aside for a prepaid bill stays yours. Close a sub-account or cancel a bill and it comes back to your wallet.'),
                   _term('Loan requests are checked by our team using your Fareenn account and verification. Approval is not guaranteed.'),
                   _term('Loan cost is shown before you apply: a flat fee and its APR (never above 36% a year). Repayment always runs for more than 60 days.'),
                   _term('Goals are for planning. Fareenn does not invest your money.'),
@@ -554,215 +540,6 @@ class _ConsentScreenState extends State<_ConsentScreen> {
               label: _busy ? 'Opening…' : 'Allow access to digital banking',
               enabled: _agree && !_busy,
               onTap: _allow,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Dashboard ─────────────────────────────────────────────────────────────
-
-class DigitalBankingDashboard extends StatefulWidget {
-  const DigitalBankingDashboard({super.key});
-
-  @override
-  State<DigitalBankingDashboard> createState() => _DigitalBankingDashboardState();
-}
-
-class _DigitalBankingDashboardState extends State<DigitalBankingDashboard> {
-  Map<String, dynamic>? _d;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final d = await ApiService.bankDashboard();
-      if (mounted) setState(() => _d = d);
-    } catch (e) {
-      if (mounted) _err(context, e);
-    }
-  }
-
-  Future<void> _open(Widget screen) async {
-    await Navigator.of(context).push(kashRoute(screen));
-    _load();
-  }
-
-  Widget _tile(IconData icon, Color color, String label, String value, Widget screen) => Expanded(
-    child: TouchScale(
-      onTap: () => _open(screen),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: BybitPalette.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: BybitPalette.hairline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(height: 12),
-            Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-            const SizedBox(height: 2),
-            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5)),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final d = _d;
-    return Scaffold(
-      backgroundColor: BybitPalette.bg,
-      appBar: const BybitSubHeader('Digital banking'),
-      body: SafeArea(
-        child:
-            d == null
-                ? const Center(child: CircularProgressIndicator(color: BybitPalette.accent))
-                : RefreshIndicator(
-                  onRefresh: _load,
-                  color: BybitPalette.accent,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
-                    children: [
-                      _hero(d),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          _tile(Icons.calendar_month_rounded, _blue, 'Year plan', '${usd(_n(d['yearPlanned']))} planned', const BankPlanScreen()),
-                          const SizedBox(width: 12),
-                          _tile(Icons.pie_chart_rounded, _gold, 'Budget', '${usd(_n(d['thisMonth']['planned']))} this month', const BankBudgetScreen()),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          _tile(Icons.trending_up_rounded, _teal, 'Goals', '${(d['goals'] as List).length} goals', const BankGoalsScreen()),
-                          const SizedBox(width: 12),
-                          _tile(Icons.request_quote_rounded, BybitPalette.accentSoft, 'Loans', d['loan'] == null ? 'Plan a loan' : loanStatusLabel(d['loan']['status']), const BankLoansScreen()),
-                        ],
-                      ),
-                      _Title('Your ${d['year']}', action: 'Open plan', onAction: () => _open(const BankPlanScreen())),
-                      _Panel(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(usd(_n(d['yearPlanned'])), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
-                            const Text('planned spending this year', style: TextStyle(color: BybitPalette.muted, fontSize: 13)),
-                            const SizedBox(height: 16),
-                            _MonthBars(d['months'] as List, highlight: DateTime.now().month),
-                          ],
-                        ),
-                      ),
-                      if (d['loan'] != null) ...[
-                        _Title('Your loan', action: 'Details', onAction: () => _open(BankLoanDetailScreen(loanId: d['loan']['id']))),
-                        _loanCard(d['loan'] as Map<String, dynamic>),
-                      ],
-                      _Title('Coming up', action: 'Add', onAction: () async {
-                        final ok = await showPlanItemSheet(context);
-                        if (ok == true) _load();
-                      }),
-                      if ((d['upcoming'] as List).isEmpty)
-                        const _Empty(icon: Icons.event_available_rounded, text: 'Nothing planned yet. Add school fees, rent, bills…')
-                      else
-                        ...(d['upcoming'] as List).map((i) => _PlanRow(item: i as Map<String, dynamic>)),
-                      if ((d['goals'] as List).isNotEmpty) ...[
-                        _Title('Goals', action: 'All', onAction: () => _open(const BankGoalsScreen())),
-                        ...(d['goals'] as List).take(3).map((g) => _GoalCard(goal: g as Map<String, dynamic>)),
-                      ],
-                    ],
-                  ),
-                ),
-      ),
-    );
-  }
-
-  Widget _hero(Map<String, dynamic> d) {
-    final month = d['thisMonth'] as Map<String, dynamic>;
-    final limit = _n(month['limit']);
-    final planned = _n(month['planned']);
-    final inBudget = _n(month['plannedInBudget']);
-    final used = limit > 0 ? inBudget / limit : 0.0;
-    return _Panel(
-      padding: const EdgeInsets.all(20),
-      gradient: const LinearGradient(
-        colors: [Color(0xFF7A0000), Color(0xFF2A0A0A), Color(0xFF1C1C1E)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Hi ${(d['name'] as String? ?? '').split(' ').first}', style: const TextStyle(color: Color(0xFFE0E0E0), fontSize: 14)),
-                const SizedBox(height: 6),
-                Text(usd(_n(d['balances']['USD'])), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
-                const Text('in your USD wallet', style: TextStyle(color: Color(0xFFBDBDBD), fontSize: 12.5)),
-                const SizedBox(height: 14),
-                Text(
-                  limit > 0
-                      ? '${usd(planned)} planned this month\n${usd(inBudget)} of ${usd(limit)} budgeted'
-                      : '${usd(planned)} planned this month',
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-          ),
-          _Ring(
-            value: used.toDouble(),
-            color: used > 1 ? BybitPalette.red : _gold,
-            center: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(limit > 0 ? '${(used * 100).round()}%' : '—', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
-                const Text('budget', style: TextStyle(color: Color(0xFFBDBDBD), fontSize: 11)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _loanCard(Map<String, dynamic> l) {
-    final next = l['nextInstallment'] as Map<String, dynamic>?;
-    final total = _n(l['total']);
-    return TouchScale(
-      onTap: () => _open(BankLoanDetailScreen(loanId: l['id'])),
-      child: _Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(usd(_n(l['amount'])), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
-                const Spacer(),
-                _Chip(loanStatusLabel(l['status']), loanStatusColor(l['status'])),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _Bar(total == 0 ? 0 : (_n(l['repaid']) / total).toDouble(), color: _teal),
-            const SizedBox(height: 8),
-            Text(
-              '${usd(_n(l['repaid']))} repaid of ${usd(total)}'
-              '${next != null && l['status'] == 'ACTIVE' ? ' · next ${usd(_n(next['amount']) - _n(next['paid']))} on ${_niceDate(next['dueDate'])}' : ''}',
-              style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5),
             ),
           ],
         ),

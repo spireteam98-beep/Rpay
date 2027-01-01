@@ -4,6 +4,7 @@ const express = require('express');
 const { pool } = require('../db');
 const { requireAuth, requireStaff } = require('../middleware/auth');
 const bank = require('../services/digitalBanking');
+const acc = require('../services/digitalBankingAccounts');
 const notify = require('../services/notify');
 
 const router = express.Router();
@@ -82,11 +83,47 @@ admin.get('/loans/:id/items/:itemId/proof', h(async (req, res) => {
 admin.get('/settings', h(async (_req, res) => res.json({ settings: await bank.loanSettings(pool) })));
 admin.post('/settings', h(async (req, res) => res.json({ settings: await bank.adminSettings(pool, req.body || {}) })));
 
+// Prepaid bills: pay each month and upload the proof.
+admin.get('/bills', h(async (req, res) => res.json({ bills: await acc.adminBills(pool, req.query.status) })));
+admin.get('/bills/:id', h(async (req, res) => res.json({ bill: await acc.billDetail(pool, req.params.id) })));
+admin.post('/bills/:id/payments/:paymentId/paid', h(async (req, res) => {
+  const out = await inTx((c) => acc.payBillMonth(c, req.userId, req.params.id, req.params.paymentId, {
+    proofImage: req.body?.proofImage,
+    reference: req.body?.reference,
+  }));
+  notify.notifyUser(out.userId, {
+    title: `${out.title} paid`,
+    body: `${money(out.amount)}${out.company ? ` to ${out.company}` : ''} (month ${out.seq} of ${out.months}). See the proof in Digital banking.`,
+    kind: 'bill',
+  });
+  res.json({ bill: await acc.billDetail(pool, req.params.id) });
+}));
+admin.get('/bills/:id/payments/:paymentId/proof', h(async (req, res) => {
+  res.json(await acc.billProof(pool, req.params.id, req.params.paymentId));
+}));
+
+// Card orders for sub-accounts.
+admin.get('/cards', h(async (req, res) => res.json({ cards: await acc.adminCards(pool, req.query.status) })));
+admin.post('/cards/:id/issue', h(async (req, res) => {
+  const out = await acc.adminDecideCard(pool, req.userId, req.params.id, { issue: true, last4: req.body?.last4, note: req.body?.note });
+  notify.notifyUser(out.userId, {
+    title: out.card.type === 'PHYSICAL' ? 'Your card is on its way' : 'Your virtual card is ready',
+    body: out.card.last4 ? `Card ending ${out.card.last4}.` : 'See it in Digital banking.',
+    kind: 'card',
+  });
+  res.json({ card: out.card });
+}));
+admin.post('/cards/:id/reject', h(async (req, res) => {
+  const out = await acc.adminDecideCard(pool, req.userId, req.params.id, { issue: false, note: req.body?.reason });
+  notify.notifyUser(out.userId, { title: 'Card request declined', body: String(req.body?.reason || '').slice(0, 200), kind: 'card' });
+  res.json({ card: out.card });
+}));
+
 router.use('/admin', admin);
 
 // ── Customer ──────────────────────────────────────────────────────────────
-router.get('/status', h(async (req, res) => res.json(await bank.status(pool, req.userId))));
-router.post('/enroll', h(async (req, res) => res.json(await bank.enroll(pool, req.userId, req.body?.accept))));
+router.get('/status', h(async (req, res) => res.json({ ...(await bank.status(pool, req.userId)), setup: await acc.setup(pool, req.userId) })));
+router.post('/enroll', h(async (req, res) => res.json({ ...(await bank.enroll(pool, req.userId, req.body?.accept)), setup: await acc.setup(pool, req.userId) })));
 
 // Everything below needs the customer to have turned digital banking on.
 router.use(async (req, res, next) => {
@@ -99,7 +136,37 @@ router.use(async (req, res, next) => {
   }
 });
 
-router.get('/dashboard', h(async (req, res) => res.json(await bank.dashboard(pool, req.userId))));
+router.get('/dashboard', h(async (req, res) => {
+  const [d, o] = await Promise.all([bank.dashboard(pool, req.userId), acc.overview(pool, req.userId)]);
+  res.json({ ...d, ...o });
+}));
+router.get('/setup', h(async (req, res) => res.json(await acc.setup(pool, req.userId))));
+router.get('/calendar', h(async (req, res) => res.json(await acc.calendar(pool, req.userId, req.query.month))));
+router.get('/due', h(async (req, res) => res.json({ events: await acc.due(pool, req.userId, Math.min(366, Number(req.query.days) || 60)) })));
+
+router.get('/subaccounts', h(async (req, res) => res.json(await acc.listSubs(pool, req.userId))));
+router.post('/subaccounts', h(async (req, res) => res.status(201).json({ account: await acc.openSub(pool, req.userId, req.body || {}) })));
+router.get('/subaccounts/:id', h(async (req, res) => res.json({ account: await acc.subDetail(pool, req.userId, req.params.id) })));
+router.patch('/subaccounts/:id', h(async (req, res) => res.json({ account: await acc.renameSub(pool, req.userId, req.params.id, req.body || {}) })));
+router.post('/subaccounts/:id/move', h(async (req, res) => {
+  await inTx((c) => acc.moveMoney(c, req.userId, req.params.id, req.body || {}));
+  res.json({ account: await acc.subDetail(pool, req.userId, req.params.id) });
+}));
+router.post('/subaccounts/:id/close', h(async (req, res) => res.json(await inTx((c) => acc.closeSub(c, req.userId, req.params.id)))));
+router.post('/subaccounts/:id/cards', h(async (req, res) => res.status(201).json({ card: await acc.orderCard(pool, req.userId, req.params.id, req.body || {}) })));
+router.get('/cards', h(async (req, res) => res.json({ cards: await acc.listCards(pool, req.userId) })));
+router.post('/cards/:id/cancel', h(async (req, res) => res.json({ card: await acc.cancelCard(pool, req.userId, req.params.id) })));
+
+router.get('/bills', h(async (req, res) => res.json({ bills: await acc.listBills(pool, req.userId) })));
+router.post('/bills', h(async (req, res) => res.status(201).json({ bill: await inTx((c) => acc.prepayBill(c, req.userId, req.body || {})) })));
+router.get('/bills/:id', h(async (req, res) => res.json({ bill: await acc.billDetail(pool, req.params.id, { userId: req.userId }) })));
+router.post('/bills/:id/cancel', h(async (req, res) => {
+  const out = await inTx((c) => acc.cancelBill(c, req.userId, req.params.id));
+  res.json({ ...out, bill: await acc.billDetail(pool, req.params.id, { userId: req.userId }) });
+}));
+router.get('/bills/:id/payments/:paymentId/proof', h(async (req, res) => {
+  res.json(await acc.billProof(pool, req.params.id, req.params.paymentId, { userId: req.userId }));
+}));
 
 router.get('/plan', h(async (req, res) => res.json(await bank.listPlan(pool, req.userId, req.query.year))));
 router.post('/plan', h(async (req, res) => res.status(201).json({ item: await bank.addPlanItem(pool, req.userId, req.body || {}) })));

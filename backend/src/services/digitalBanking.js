@@ -830,4 +830,6 @@ module.exports = {
   payItem,
   adminSettings,
   _aprPercent: aprPercent,
+  // Shared with services/digitalBankingAccounts.js
+  _util: { round2, text, money, isoDate, today, parseDate, addDays, addMonths, cleanMethod, publicPlanItem },
 };

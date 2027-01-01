@@ -546,6 +546,94 @@ class ApiService {
     'digital-banking/${admin ? 'admin/' : ''}loans/$loanId/items/$itemId/proof',
   );
 
+  // Digital banking: setup, calendar, sub-accounts, cards, prepaid bills.
+  static Future<Map<String, dynamic>> bankSetup() =>
+      _authedGetJson('digital-banking/setup');
+  static Future<Map<String, dynamic>> bankCalendar(String month) =>
+      _authedGetJson('digital-banking/calendar?month=$month');
+  static Future<Map<String, dynamic>> bankDue({int days = 60}) =>
+      _authedGetJson('digital-banking/due?days=$days');
+  static Future<Map<String, dynamic>> bankSubaccounts() =>
+      _authedGetJson('digital-banking/subaccounts');
+  static Future<Map<String, dynamic>> bankSubaccount(String id) =>
+      _authedGetJson('digital-banking/subaccounts/$id');
+  static Future<Map<String, dynamic>> bankOpenSubaccount(
+    Map<String, dynamic> body,
+  ) => _authedPostJson('digital-banking/subaccounts', body);
+  static Future<Map<String, dynamic>> bankUpdateSubaccount(
+    String id,
+    Map<String, dynamic> body,
+  ) => _authedSend('PATCH', 'digital-banking/subaccounts/$id', body);
+  static Future<Map<String, dynamic>> bankMoveMoney(
+    String id,
+    String direction,
+    num amount,
+  ) => _authedPostJson('digital-banking/subaccounts/$id/move', {
+    'direction': direction,
+    'amount': amount,
+  });
+  static Future<Map<String, dynamic>> bankCloseSubaccount(String id) =>
+      _authedPostJson('digital-banking/subaccounts/$id/close', {});
+  static Future<Map<String, dynamic>> bankOrderCard(
+    String subId,
+    Map<String, dynamic> body,
+  ) => _authedPostJson('digital-banking/subaccounts/$subId/cards', body);
+  static Future<Map<String, dynamic>> bankCards() =>
+      _authedGetJson('digital-banking/cards');
+  static Future<Map<String, dynamic>> bankCancelCard(String id) =>
+      _authedPostJson('digital-banking/cards/$id/cancel', {});
+  static Future<Map<String, dynamic>> bankBills() =>
+      _authedGetJson('digital-banking/bills');
+  static Future<Map<String, dynamic>> bankBill(String id) =>
+      _authedGetJson('digital-banking/bills/$id');
+  static Future<Map<String, dynamic>> bankPrepayBill(
+    Map<String, dynamic> body,
+  ) => _authedPostJson('digital-banking/bills', body);
+  static Future<Map<String, dynamic>> bankCancelBill(String id) =>
+      _authedPostJson('digital-banking/bills/$id/cancel', {});
+  static Future<Map<String, dynamic>> bankBillProof(
+    String billId,
+    String paymentId, {
+    bool admin = false,
+  }) => _authedGetJson(
+    'digital-banking/${admin ? 'admin/' : ''}bills/$billId/payments/$paymentId/proof',
+  );
+
+  // Admin: digital banking prepaid bills and card orders.
+  static Future<Map<String, dynamic>> adminBankBills({String? status}) =>
+      _authedGetJson(
+        'digital-banking/admin/bills${status == null ? '' : '?status=$status'}',
+      );
+  static Future<Map<String, dynamic>> adminBankBill(String id) =>
+      _authedGetJson('digital-banking/admin/bills/$id');
+  static Future<Map<String, dynamic>> adminBankPayBillMonth(
+    String billId,
+    String paymentId, {
+    required String proofImage,
+    String? reference,
+  }) => _authedPostJson(
+    'digital-banking/admin/bills/$billId/payments/$paymentId/paid',
+    {'proofImage': proofImage, 'reference': reference},
+  );
+  static Future<Map<String, dynamic>> adminBankCards({String? status}) =>
+      _authedGetJson(
+        'digital-banking/admin/cards${status == null ? '' : '?status=$status'}',
+      );
+  static Future<Map<String, dynamic>> adminBankIssueCard(
+    String id, {
+    String? last4,
+    String? note,
+  }) => _authedPostJson('digital-banking/admin/cards/$id/issue', {
+    'last4': last4,
+    'note': note,
+  });
+  static Future<Map<String, dynamic>> adminBankRejectCard(
+    String id,
+    String reason,
+  ) => _authedPostJson('digital-banking/admin/cards/$id/reject', {
+    'reason': reason,
+  });
+
   // Admin: digital banking loans.
   static Future<Map<String, dynamic>> adminBankLoans({String? status}) =>
       _authedGetJson(

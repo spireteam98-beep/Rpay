@@ -10,6 +10,7 @@ import 'admin_partners_screen.dart';
 import 'admin_payouts_screen.dart';
 import 'admin_stablecoins_screen.dart';
 import 'admin_bank_loans_screen.dart';
+import 'admin_bank_ops_screen.dart';
 import 'aml_queue_screen.dart';
 import 'ledger_screen.dart';
 
@@ -163,6 +164,24 @@ class AdminConsoleBody extends StatelessWidget {
           () => Navigator.of(
             context,
           ).push(kashRoute(const AdminBankLoansScreen())),
+        ),
+        _opsTile(
+          context,
+          Icons.receipt_long_rounded,
+          'Prepaid bills',
+          'Pay each month when due, upload proof',
+          () => Navigator.of(
+            context,
+          ).push(kashRoute(const AdminBankBillsScreen())),
+        ),
+        _opsTile(
+          context,
+          Icons.credit_card_rounded,
+          'Sub-account card orders',
+          'Issue or decline virtual and physical cards',
+          () => Navigator.of(
+            context,
+          ).push(kashRoute(const AdminBankCardsScreen())),
         ),
         _opsTile(
           context,
