@@ -7,6 +7,7 @@ import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/kash_widgets.dart';
 import '../widgets/touch_scale.dart';
 import 'admin_partners_screen.dart';
+import 'admin_payouts_screen.dart';
 import 'aml_queue_screen.dart';
 import 'ledger_screen.dart';
 
@@ -143,6 +144,15 @@ class AdminConsoleBody extends StatelessWidget {
         const SizedBox(height: 10),
         _metric('Limits (${appState.kycTier})', appState.kycLimitSummary),
         const SizedBox(height: 18),
+        _opsTile(
+          context,
+          Icons.outbox_rounded,
+          'Outstanding payouts',
+          'Waafi and M-Pesa sends to pay by hand',
+          () => Navigator.of(
+            context,
+          ).push(kashRoute(const AdminPayoutsScreen())),
+        ),
         _opsTile(
           context,
           Icons.how_to_reg_outlined,

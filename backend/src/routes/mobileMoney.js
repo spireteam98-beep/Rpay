@@ -5,6 +5,7 @@ const config = require('../config');
 const ledger = require('../services/ledger');
 const compliance = require('../services/compliance');
 const { payoutToMpesa, payoutToTill } = require('../services/paystackTransfers');
+const payouts = require('../services/payouts');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -40,11 +41,79 @@ router.get('/rails', (_req, res) => {
   res.json({ rails: SUPPORTED_RAILS, currency: 'KES', kesPerUsd: config.kesPerUsd });
 });
 
+/**
+ * POST /mobile-money/payouts { rail: 'Waafi'|'M-Pesa', sourceCurrency, amount, phone }
+ * Send from the USD or KES wallet to a Waafi (+252) or M-Pesa number. The
+ * amount is held at once and Fareenn pays the recipient by hand; the
+ * customer is notified when it is paid (or refunded if cancelled).
+ */
+router.post('/payouts', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const movement = await payouts.createManualPayout(client, req.userId, {
+      rail: String(req.body?.rail || '').trim(),
+      sourceCurrency: String(req.body?.sourceCurrency || '').toUpperCase(),
+      amount: req.body?.amount,
+      phone: req.body?.phone,
+    });
+    await client.query('COMMIT');
+    res.status(202).json({
+      movement: publicMovement(movement),
+      message: `On hold while we send it to ${movement.phone}. We'll notify you when it's paid.`,
+    });
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
+    if (err instanceof payouts.PayoutError) return res.status(err.status).json({ error: err.message });
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+/** GET /mobile-money/payouts/:id/proof — the payment screenshot, own sends only. */
+router.get('/payouts/:id/proof', async (req, res, next) => {
+  try {
+    const row = (
+      await pool.query(
+        `SELECT proof_image, proof_content_type FROM mobile_money_movements
+          WHERE id = $1 AND user_id = $2`,
+        [req.params.id, req.userId],
+      )
+    ).rows[0];
+    if (!row || !row.proof_image) return res.status(404).json({ error: 'No screenshot for this send' });
+    res.set('Content-Type', row.proof_content_type || 'image/jpeg').send(Buffer.from(row.proof_image));
+  } catch (err) {
+    next(err);
+  }
+});
+
+function publicMovement(m) {
+  return {
+    id: m.id,
+    type: m.type,
+    rail: m.rail,
+    phone: m.phone,
+    status: m.status,
+    sourceCurrency: m.source_currency,
+    sourceAmount: m.source_amount != null ? Number(m.source_amount) : null,
+    payoutCurrency: m.payout_currency,
+    payoutAmount: m.payout_amount != null ? Number(m.payout_amount) : null,
+    amountKes: Number(m.amount_kes),
+    note: m.admin_note,
+    hasProof: Boolean(m.proof_image || m.has_proof),
+    paidAt: m.paid_at,
+    createdAt: m.created_at,
+  };
+}
+
 router.get('/movements', async (req, res, next) => {
   try {
     const rows = await pool.query(
       `SELECT id, type, rail, phone, amount_kes, reference, status, admin_note,
-              source_currency, locked_rate_kes_per_usd, agent_reference, created_at, updated_at
+              source_currency, locked_rate_kes_per_usd, agent_reference, created_at, updated_at,
+              source_amount, payout_currency, payout_amount, paid_at,
+              (proof_image IS NOT NULL) AS has_proof
          FROM mobile_money_movements
         WHERE user_id = $1
         ORDER BY created_at DESC

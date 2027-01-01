@@ -11,6 +11,7 @@ const compliance = require('../services/compliance');
 const { creditAgentCommission } = require('../services/commission');
 const { mountKycReview } = require('./kycReviewRoutes');
 const { payoutToMpesa, payoutToTill } = require('../services/paystackTransfers');
+const payouts = require('../services/payouts');
 
 // Flat commissions for onboarding events that aren't sized by transaction
 // amount — customer onboarding ($1) already existed in auth.js; merchant
@@ -1320,50 +1321,113 @@ router.post('/mobile-money/:id/cancel', async (req, res, next) => {
   try {
     const note = String(req.body?.note || '').trim();
     await client.query('BEGIN');
-    const movement = (
-      await client.query('SELECT * FROM mobile_money_movements WHERE id = $1 FOR UPDATE', [
-        req.params.id,
-      ])
-    ).rows[0];
-    if (!movement) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Movement not found' });
-    }
-    if (!['PENDING_ADMIN', 'PENDING_PAYOUT'].includes(movement.status)) {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: `Movement is already ${movement.status}` });
-    }
-
-    if (movement.type === 'WITHDRAWAL') {
-      await client.query('UPDATE users SET kes_balance = kes_balance + $1 WHERE id = $2', [
-        movement.amount_kes,
-        movement.user_id,
-      ]);
-      const amountUsd = Number((Number(movement.amount_kes) / config.kesPerUsd).toFixed(2));
-      await ledger.postWithClient(
-        client,
-        movement.user_id,
-        { title: `${movement.rail} withdrawal cancelled`, rail: movement.rail },
-        [
-          { accountName: 'Mobile money payout clearing', direction: 'debit', amountUsd, memo: note },
-          { accountName: 'Customer KES wallet', direction: 'credit', amountUsd, memo: `${movement.amount_kes} KES released` },
-        ],
-      );
-    }
-
-    await client.query(
-      `UPDATE mobile_money_movements
-          SET status = 'CANCELLED', admin_note = $1, approved_by = $2, updated_at = now()
-        WHERE id = $3`,
-      [note || null, req.userId, movement.id],
-    );
+    // Refunds the wallet the money came from (USD or KES), not always KES.
+    const { movement, refund } = await payouts.cancelHeld(client, req.params.id, req.userId, note);
     await client.query('COMMIT');
-    res.json({ cancelled: true, movementId: movement.id });
+    if (movement.type === 'WITHDRAWAL') payouts.notifyCancelled(movement, refund);
+    res.json({ cancelled: true, movementId: movement.id, refund });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
+    if (err instanceof payouts.PayoutError) return res.status(err.status).json({ error: err.message });
     next(err);
   } finally {
     client.release();
+  }
+});
+
+// ── Outstanding payouts (Waafi / M-Pesa sends paid by hand) ─────────────
+
+/**
+ * GET /admin/payouts?status=PENDING_PAYOUT|PAID|CANCELLED — customers' sends
+ * waiting to be paid by hand (default), or the finished ones. Oldest first
+ * while pending so nothing waits too long.
+ */
+router.get('/payouts', async (req, res, next) => {
+  try {
+    const status = ['PENDING_PAYOUT', 'PAID', 'CANCELLED'].includes(req.query.status)
+      ? req.query.status
+      : 'PENDING_PAYOUT';
+    const rows = await pool.query(
+      `SELECT m.id, m.rail, m.phone, m.status, m.amount_kes, m.source_currency, m.source_amount,
+              m.payout_currency, m.payout_amount, m.admin_note, m.paid_at, m.created_at,
+              (m.proof_image IS NOT NULL) AS has_proof,
+              u.full_name, u.wallet_number, u.email, u.phone AS user_phone
+         FROM mobile_money_movements m
+         JOIN users u ON u.id = m.user_id
+        WHERE m.type = 'WITHDRAWAL' AND m.status = $1
+        ORDER BY m.created_at ${status === 'PENDING_PAYOUT' ? 'ASC' : 'DESC'}
+        LIMIT 200`,
+      [status],
+    );
+    const totals = await pool.query(
+      `SELECT COALESCE(payout_currency, 'KES') AS currency,
+              SUM(COALESCE(payout_amount, amount_kes))::float AS amount, COUNT(*)::int AS count
+         FROM mobile_money_movements
+        WHERE type = 'WITHDRAWAL' AND status = 'PENDING_PAYOUT'
+        GROUP BY 1`,
+    );
+    res.json({ status, payouts: rows.rows, outstanding: totals.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /admin/payouts/:id/paid { note, proofBase64, proofContentType } —
+ * after paying the recipient by hand: attach the Waafi/M-Pesa message or a
+ * screenshot. The hold becomes final and the customer is notified.
+ */
+router.post('/payouts/:id/paid', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    const proof = payouts.decodeProof(req.body?.proofBase64, req.body?.proofContentType);
+    await client.query('BEGIN');
+    const movement = await payouts.markPaid(client, req.params.id, req.userId, { note, proof });
+    await client.query('COMMIT');
+    payouts.notifyPaid(movement);
+    res.json({ paid: true, movementId: movement.id });
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
+    if (err instanceof payouts.PayoutError) return res.status(err.status).json({ error: err.message });
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+/** POST /admin/payouts/:id/cancel { note } — can't be paid: refund the customer. */
+router.post('/payouts/:id/cancel', async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    await client.query('BEGIN');
+    const { movement, refund } = await payouts.cancelHeld(client, req.params.id, req.userId, note);
+    await client.query('COMMIT');
+    payouts.notifyCancelled(movement, refund);
+    res.json({ cancelled: true, movementId: movement.id, refund });
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
+    if (err instanceof payouts.PayoutError) return res.status(err.status).json({ error: err.message });
+    next(err);
+  } finally {
+    client.release();
+  }
+});
+
+/** GET /admin/payouts/:id/proof — the uploaded payment screenshot. */
+router.get('/payouts/:id/proof', async (req, res, next) => {
+  try {
+    const row = (
+      await pool.query(
+        'SELECT proof_image, proof_content_type FROM mobile_money_movements WHERE id = $1',
+        [req.params.id],
+      )
+    ).rows[0];
+    if (!row || !row.proof_image) return res.status(404).json({ error: 'No screenshot' });
+    res.set('Content-Type', row.proof_content_type || 'image/jpeg').send(Buffer.from(row.proof_image));
+  } catch (err) {
+    next(err);
   }
 });
 

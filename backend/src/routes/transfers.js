@@ -20,6 +20,30 @@ function balanceColumn(currency) {
   return currency === 'KES' ? 'kes_balance' : 'usd_balance';
 }
 
+/**
+ * GET /transfers/recipient?q= — who a Wallet ID (0001), email or phone
+ * belongs to, so Send can show the name before the money goes. Name and
+ * Wallet ID only; never the email, phone or balance.
+ */
+router.get('/recipient', async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.status(400).json({ error: 'Enter a Wallet ID, email or phone' });
+    const user = await resolveUserByIdentifier(pool, q, 'id, full_name, wallet_number, avatar_url, status');
+    if (!user || user.status !== 'ACTIVE') {
+      return res.status(404).json({ error: 'No Fareenn account found' });
+    }
+    if (user.id === req.userId) return res.status(400).json({ error: "That's your own account" });
+    res.json({
+      fullName: user.full_name,
+      walletId: user.wallet_number,
+      avatarUrl: user.avatar_url || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const rows = await pool.query(

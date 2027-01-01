@@ -212,6 +212,11 @@ class KashAppState extends ChangeNotifier {
     final kes = _asDouble(fiat?['KES']);
     final kesPerUsd = _asDouble(fiat?['kesPerUsd']);
     if (kesPerUsd > 0) _kesPerUsd = kesPerUsd;
+    final held = fiat?['onHold'];
+    if (held is Map) {
+      _onHold['USD'] = _asDouble(held['USD']);
+      _onHold['KES'] = _asDouble(held['KES']);
+    }
     final kesAsUsd = kesPerUsd > 0 ? kes / kesPerUsd : 0.0;
     // Money in the KES wallet (from a conversion, M-Pesa top-up or transfer)
     // always makes that wallet visible, so it can be sent to M-Pesa.
@@ -275,6 +280,11 @@ class KashAppState extends ChangeNotifier {
   /// The backend's USD→KES rate (KES_PER_USD), refreshed with balances.
   double _kesPerUsd = 129;
   double get kesPerUsd => _kesPerUsd;
+
+  /// Money already taken from each wallet for Waafi / M-Pesa sends that
+  /// Fareenn hasn't paid out yet ("on hold"), by currency.
+  final Map<String, double> _onHold = {'USD': 0, 'KES': 0};
+  double onHold(String currency) => _onHold[currency] ?? 0;
 
   bool isCurrencyAdded(KashAccountType type) =>
       accountByType(type).isDefaultCurrency || _addedCurrencyTypes.contains(type);
@@ -447,6 +457,44 @@ class KashAppState extends ChangeNotifier {
   }
 
   // ── Money movement ──────────────────────────────────────────────
+  /// Send to a Waafi (+252) or M-Pesa number. The money is held and paid
+  /// out by Fareenn; the user is notified once it's paid.
+  Future<TransferResult> sendToMobile({
+    required String rail,
+    required String sourceCurrency,
+    required double amount,
+    required String phone,
+  }) async {
+    if (!ApiService.hasSession) {
+      return const TransferResult.failure('Sign in to send money.');
+    }
+    try {
+      final response = await ApiService.sendToMobile(
+        rail: rail,
+        sourceCurrency: sourceCurrency,
+        amount: amount,
+        phone: phone,
+      );
+      try {
+        await syncFromBackend();
+      } catch (_) {
+        // The next refresh reconciles the balance.
+      }
+      final movement = response['movement'] as Map<String, dynamic>?;
+      return TransferResult.success(
+        response['message'] as String? ?? 'On hold while we send it.',
+        transactionId: movement?['id']?.toString(),
+        pending: true,
+      );
+    } on ApiException catch (err) {
+      return TransferResult.failure(err.message);
+    } catch (_) {
+      return const TransferResult.failure(
+        'Could not reach Fareenn. Check your connection and try again.',
+      );
+    }
+  }
+
   Future<TransferResult> submitTransfer({
     required KashAccountType sourceType,
     required String rail,

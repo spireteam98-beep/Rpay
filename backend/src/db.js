@@ -604,6 +604,14 @@ async function migrate() {
     ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
     ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS agent_reference TEXT;
     ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS locked_rate_kes_per_usd NUMERIC(10,4);
+    -- Manual Waafi / M-Pesa payouts (services/payouts.js): what left the
+    -- wallet, what the recipient gets, and the admin's proof of payment.
+    ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS source_amount NUMERIC(18,2);
+    ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS payout_currency TEXT;
+    ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS payout_amount NUMERIC(18,2);
+    ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS proof_image BYTEA;
+    ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS proof_content_type TEXT;
+    ALTER TABLE mobile_money_movements ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
     CREATE INDEX IF NOT EXISTS idx_mobile_money_pending_agent
       ON mobile_money_movements(status, created_at)
       WHERE status = 'PENDING_AGENT';

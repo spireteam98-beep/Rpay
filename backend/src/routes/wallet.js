@@ -6,6 +6,7 @@ const ledger = require('../services/ledger');
 const { getPrices } = require('../services/prices');
 const exchange = require('../services/exchange');
 const config = require('../config');
+const payouts = require('../services/payouts');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -26,7 +27,7 @@ router.get('/hybrid', async (req, res, next) => {
     ).rows[0];
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    const [assets, marketData, pending] = await Promise.all([
+    const [assets, marketData, pending, held] = await Promise.all([
       pool.query(
         'SELECT asset, amount FROM crypto_balances WHERE user_id = $1 AND amount > 0 ORDER BY asset',
         [req.userId],
@@ -39,6 +40,7 @@ router.get('/hybrid', async (req, res, next) => {
           ORDER BY created_at DESC`,
         [req.userId],
       ),
+      payouts.onHold(pool, req.userId),
     ]);
 
     const holdings = assets.rows.map((row) => {
@@ -59,6 +61,8 @@ router.get('/hybrid', async (req, res, next) => {
         KES: Number(user.kes_balance),
         USD: Number(user.usd_balance),
         kesPerUsd: config.kesPerUsd,
+        // Already taken from the balances above; waiting to be paid out.
+        onHold: held,
       },
       crypto: {
         depositAddress: user.eth_address,

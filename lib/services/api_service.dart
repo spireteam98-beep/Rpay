@@ -591,6 +591,107 @@ class ApiService {
     );
   }
 
+  /// Who a Wallet ID (0001), email or phone belongs to: { fullName,
+  /// walletId }. Throws [ApiException] with "No Fareenn account found" etc.
+  static Future<Map<String, dynamic>> lookupRecipient(String query) async {
+    final res = await http
+        .get(
+          Uri.parse(
+            '$baseUrl/transfers/recipient',
+          ).replace(queryParameters: {'q': query}),
+          headers: _headers(authed: true),
+        )
+        .timeout(_timeout);
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200) return body;
+    throw ApiException(body['error'] as String? ?? 'Could not find that account');
+  }
+
+  /// Send to a Waafi (+252) or M-Pesa number. The amount is held at once
+  /// and paid by Fareenn by hand; returns { movement, message }.
+  static Future<Map<String, dynamic>> sendToMobile({
+    required String rail, // 'Waafi' or 'M-Pesa'
+    required String sourceCurrency, // 'USD' or 'KES'
+    required double amount,
+    required String phone,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/mobile-money/payouts'),
+          headers: _headers(authed: true),
+          body: jsonEncode({
+            'rail': rail,
+            'sourceCurrency': sourceCurrency,
+            'amount': amount,
+            'phone': phone,
+          }),
+        )
+        .timeout(_timeout);
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 202) return body;
+    throw ApiException(body['error'] as String? ?? 'Could not send');
+  }
+
+  /// Admin: customers' Waafi / M-Pesa sends to pay by hand.
+  /// status: PENDING_PAYOUT (default), PAID or CANCELLED.
+  static Future<Map<String, dynamic>> adminPayouts({
+    String status = 'PENDING_PAYOUT',
+  }) async {
+    final res = await http
+        .get(
+          Uri.parse(
+            '$baseUrl/admin/payouts',
+          ).replace(queryParameters: {'status': status}),
+          headers: _headers(authed: true),
+        )
+        .timeout(_timeout);
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200) return body;
+    throw ApiException(body['error'] as String? ?? 'Could not load payouts');
+  }
+
+  /// Admin: mark a payout paid, with the payment reference and/or a
+  /// screenshot (base64). The customer is notified.
+  static Future<void> adminMarkPayoutPaid(
+    String id, {
+    String? note,
+    String? proofBase64,
+    String? proofContentType,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/admin/payouts/$id/paid'),
+          headers: _headers(authed: true),
+          body: jsonEncode({
+            if (note != null && note.isNotEmpty) 'note': note,
+            if (proofBase64 != null) 'proofBase64': proofBase64,
+            if (proofContentType != null) 'proofContentType': proofContentType,
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
+    if (res.statusCode == 200) return;
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    throw ApiException(body['error'] as String? ?? 'Could not mark as paid');
+  }
+
+  /// Admin: cancel a payout and refund the customer's wallet.
+  static Future<void> adminCancelPayout(String id, {String? note}) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/admin/payouts/$id/cancel'),
+          headers: _headers(authed: true),
+          body: jsonEncode({if (note != null && note.isNotEmpty) 'note': note}),
+        )
+        .timeout(_timeout);
+    if (res.statusCode == 200) return;
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    throw ApiException(body['error'] as String? ?? 'Could not cancel');
+  }
+
+  /// URL of a payout's payment screenshot; load it with [authHeaders].
+  static String adminPayoutProofUrl(String id) =>
+      '$baseUrl/admin/payouts/$id/proof';
+
   /// Queue a mobile-money payout; backend immediately holds the source
   /// balance. [amount] is always in [sourceCurrency] (KES or USD) — never
   /// pre-converted here. The backend alone derives the KES amount that
