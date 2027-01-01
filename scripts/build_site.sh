@@ -36,6 +36,10 @@ cp landing/assets/fareenn-icon-180.png build/web/assets/fareenn-icon-180.png
 cp landing/assets/fareenn-icon-192.png build/web/assets/fareenn-icon-192.png
 cp landing/assets/fareenn-icon-512.png build/web/assets/fareenn-icon-512.png
 
+echo "==> Copying iPhone app-link file (opens fareenn.com pay links in the app)…"
+mkdir -p build/web/.well-known
+cp landing/.well-known/apple-app-site-association build/web/.well-known/apple-app-site-association
+
 if [ -f landing/downloads/fareenn.apk ]; then
   echo "==> Copying the Android APK into build/web (direct download link)…"
   cp landing/downloads/fareenn.apk build/web/fareenn.apk

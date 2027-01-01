@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -148,7 +149,13 @@ class _QuickSendScreenState extends State<QuickSendScreen> {
             ),
           ),
     );
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    // Opened from a link there may be nothing behind this screen.
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      GoRouter.of(context).go('/home');
+    }
   }
 
   @override

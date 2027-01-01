@@ -13,6 +13,14 @@ import 'services/telegram_service.dart';
 import 'widgets/kash_widgets.dart' show kashRoute;
 import 'screens/quick_send_screen.dart';
 
+/// A pay link that arrived before sign-in / unlock finished.
+String? _pendingLink;
+String? _takePendingLink() {
+  final link = _pendingLink;
+  _pendingLink = null;
+  return link;
+}
+
 /// Custom transition for GoRouter to match the original kashRoute slide/fade
 CustomTransitionPage<T> buildKashTransition<T>({
   required BuildContext context,
@@ -76,6 +84,10 @@ final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   observers: [_TelegramBackButtonObserver()],
   initialLocation: '/',
+  // Any address the app doesn't know (e.g. a sign-in callback, or
+  // /app/?to=0001 after the link was handled) goes to Home or Welcome.
+  onException: (context, state, router) =>
+      router.go(AuthService.isSignedIn ? '/home' : '/'),
   redirect: (context, state) {
     final signedIn = AuthService.isSignedIn;
     final isGoingToAuth = state.matchedLocation == '/' || 
@@ -89,12 +101,12 @@ final appRouter = GoRouter(
       return '/email_verify?email=${Uri.encodeComponent(email)}';
     }
                           
-    // A person's pay link (?to=<Wallet ID>) opens Send with them filled in.
-    if (state.uri.queryParameters.containsKey('to') && signedIn) {
-      final to = state.uri.queryParameters['to'];
-      if (to != null && to.isNotEmpty && state.matchedLocation != '/send') {
-        return '/send?to=${Uri.encodeComponent(to)}';
-      }
+    // A person's pay link (https://www.fareenn.com/app/?to=0001, or
+    // fareenn://send?to=0001) opens Send over Home with them filled in.
+    // If the app must sign in or unlock first, the link waits until then.
+    final to = state.uri.queryParameters['to'];
+    if (to != null && to.isNotEmpty && state.matchedLocation != '/home/send') {
+      _pendingLink = '/home/send?to=${Uri.encodeComponent(to)}';
     }
 
     // Handle deep links like ?pay=<till>
@@ -128,6 +140,12 @@ final appRouter = GoRouter(
 
     if (signedIn && isGoingToAuth) {
       return '/home';
+    }
+
+    // Open a waiting pay link only once the user is fully in (Home), so
+    // sign-in, PIN setup and unlock are never skipped.
+    if (signedIn && _pendingLink != null && state.matchedLocation == '/home') {
+      return _takePendingLink();
     }
 
     return null;
@@ -185,17 +203,18 @@ final appRouter = GoRouter(
         state: state,
         child: const MainNavigation(),
       ),
-    ),
-    GoRoute(
-      path: '/send',
-      pageBuilder: (context, state) {
-        final to = state.uri.queryParameters['to'] ?? '';
-        return buildKashTransition(
-          context: context,
-          state: state,
-          child: QuickSendScreen(recipient: to),
-        );
-      },
+      routes: [
+        GoRoute(
+          path: 'send',
+          pageBuilder: (context, state) => buildKashTransition(
+            context: context,
+            state: state,
+            child: QuickSendScreen(
+              recipient: state.uri.queryParameters['to'] ?? '',
+            ),
+          ),
+        ),
+      ],
     ),
     GoRoute(
       path: '/pay',

@@ -50,6 +50,10 @@ if (Test-Path 'landing\downloads\fareenn.apk') {
   Copy-Item 'landing\downloads\fareenn.apk' 'build\web\fareenn.apk'
 }
 
+Step 'Copying iPhone app-link file (opens fareenn.com pay links in the app)...'
+New-Item -ItemType Directory -Force -Path 'build\web\.well-known' | Out-Null
+Copy-Item 'landing\.well-known\apple-app-site-association' 'build\web\.well-known\apple-app-site-association'
+
 if (-not (Test-Path 'build\web\app\index.html')) { throw 'build\web\app\index.html is missing - not deploying.' }
 Step 'Build OK: build\web\index.html (landing) + build\web\app\ (Flutter app).'
 

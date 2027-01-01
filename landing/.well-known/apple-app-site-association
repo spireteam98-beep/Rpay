@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["2RAWJHQ2ML.app.fareenn"],
+        "components": [
+          { "/": "/app/*", "?": { "to": "?*" }, "comment": "Pay a person (Wallet ID)" },
+          { "/": "/app/*", "?": { "pay": "?*" }, "comment": "Pay a business (Merchant ID / till)" }
+        ]
+      }
+    ]
+  }
+}
