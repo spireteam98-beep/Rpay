@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -19,6 +20,7 @@ import 'email_auth_screen.dart';
 import 'auth_ui.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/fareenn_card.dart';
+import '../../widgets/metal_card_hero.dart';
 
 /// The front door — Google confirms the account through Firebase, then the
 /// backend exchanges that token for a session before [AuthFlow] continues.
@@ -321,84 +323,21 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
+  /// Pure red with the floating metal Fareenn card. No text.
   Widget _header(double top) {
-    final wide = MediaQuery.sizeOf(context).width > 700;
+    final width = MediaQuery.sizeOf(context).width;
+    final cardWidth = math.min(width - 80, 360.0);
     return Container(
       color: BybitPalette.accent,
-      child: CustomPaint(
-        painter: const FareennDotGrid(),
-        child: Padding(
-          padding: EdgeInsets.only(top: top + 66 + 22, bottom: 100),
-          child: _center(
-            ValueListenableBuilder<double>(
-              valueListenable: _offset,
-              builder:
-                  (context, y, child) => Opacity(
-                    opacity: (1 - y / 420).clamp(0.0, 1.0).toDouble(),
-                    child: Transform.translate(
-                      offset: Offset(0, y * 0.28),
-                      child: child,
-                    ),
-                  ),
-              child: _reveal(
-                0,
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Your money,\nmade simple',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: wide ? 64 : 40,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: wide ? -2 : -1.2,
-                        height: 1.04,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Send, save, plan your year and prepay bills in one wallet.',
-                      style: TextStyle(color: _soft, fontSize: 16.5, height: 1.35),
-                    ),
-                    const SizedBox(height: 22),
-                    for (final line in const [
-                      (Icons.account_balance_rounded, 'Digital banking with sub-accounts'),
-                      (Icons.receipt_long_rounded, 'Bills paid for you each month'),
-                      (Icons.lock_rounded, 'PIN and Face ID on every payment'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: const Color(0x33000000),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Icon(line.$1, color: Colors.white, size: 17),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                line.$2,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      padding: EdgeInsets.only(top: top + 66 + 18, bottom: 56),
+      alignment: Alignment.center,
+      child: ValueListenableBuilder<double>(
+        valueListenable: _offset,
+        builder: (context, y, child) => Transform.translate(
+          offset: Offset(0, y * 0.25),
+          child: child,
         ),
+        child: _reveal(0, MetalCardHero(width: cardWidth)),
       ),
     );
   }
