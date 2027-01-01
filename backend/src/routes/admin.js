@@ -1757,4 +1757,27 @@ router.post('/support/tickets/:id/status', async (req, res, next) => {
   }
 });
 
+// ── Fareenn stablecoins (super-admin only: no staff role is listed) ──────
+const stablecoins = require('../services/stablecoins');
+
+/** GET /admin/stablecoins — switch, spread, limits, customer holdings. */
+router.get('/stablecoins', async (_req, res, next) => {
+  try {
+    res.json(await stablecoins.adminReport(pool));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** POST /admin/stablecoins/settings { enabled?, spreadPercent?, minUsd?, dailyLimitUsd? } */
+router.post('/stablecoins/settings', async (req, res, next) => {
+  try {
+    const settings = await stablecoins.updateSettings(pool, req.userId, req.body || {});
+    res.json({ settings });
+  } catch (err) {
+    if (err instanceof stablecoins.TradeError) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
 module.exports = router;

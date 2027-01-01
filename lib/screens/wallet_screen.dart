@@ -39,6 +39,7 @@ import '../widgets/home_agent_card.dart';
 import '../widgets/activity_tile.dart';
 import 'activity_screen.dart';
 import '../widgets/invite_friends.dart';
+import '../widgets/home_stablecoin_card.dart';
 
 /// Wallet home — red brand header with a dotted texture, then a charcoal
 /// sheet that rises over it holding quick actions, a promo card,
@@ -755,6 +756,14 @@ class _WalletScreenState extends State<WalletScreen> {
           const SizedBox(height: 16),
           _accountCards(context, appState),
           const SizedBox(height: 34),
+          // Fareenn stablecoins (phase 1) - off in normal builds; team test
+          // builds use --dart-define=STABLECOIN_FEATURES=true.
+          if (stablecoinFeaturesEnabled) ...[
+            _sectionHeading('USDT & USDC'),
+            const SizedBox(height: 16),
+            const HomeStablecoinCard(),
+            const SizedBox(height: 34),
+          ],
           _sectionHeading(
             'People',
             action: 'See all',

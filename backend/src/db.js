@@ -639,6 +639,42 @@ async function migrate() {
     );
     CREATE INDEX IF NOT EXISTS idx_referral_rewards_referrer ON referral_rewards(referrer_user_id);
 
+    -- Fareenn stablecoins (phase 1): USDT / USDC balances held on Fareenn's
+    -- own books, bought and sold against the customer's USD / KES wallet.
+    -- Off until an admin turns it on (enabled = FALSE by default).
+    CREATE TABLE IF NOT EXISTS stablecoin_settings (
+      id               INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      enabled          BOOLEAN NOT NULL DEFAULT FALSE,
+      spread_percent   NUMERIC(6,3) NOT NULL DEFAULT 1.0 CHECK (spread_percent >= 0 AND spread_percent < 20),
+      min_usd          NUMERIC(18,2) NOT NULL DEFAULT 1 CHECK (min_usd > 0),
+      daily_limit_usd  NUMERIC(18,2) NOT NULL DEFAULT 1000 CHECK (daily_limit_usd > 0),
+      updated_by       UUID REFERENCES users(id),
+      updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    INSERT INTO stablecoin_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS stablecoin_balances (
+      user_id  UUID NOT NULL REFERENCES users(id),
+      asset    TEXT NOT NULL CHECK (asset IN ('USDT','USDC')),
+      amount   NUMERIC(18,2) NOT NULL DEFAULT 0 CHECK (amount >= 0),
+      PRIMARY KEY (user_id, asset)
+    );
+
+    CREATE TABLE IF NOT EXISTS stablecoin_trades (
+      id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id        UUID NOT NULL REFERENCES users(id),
+      side           TEXT NOT NULL CHECK (side IN ('BUY','SELL')),
+      asset          TEXT NOT NULL CHECK (asset IN ('USDT','USDC')),
+      fiat_currency  TEXT NOT NULL CHECK (fiat_currency IN ('USD','KES')),
+      fiat_amount    NUMERIC(18,2) NOT NULL CHECK (fiat_amount > 0),
+      coin_amount    NUMERIC(18,2) NOT NULL CHECK (coin_amount > 0),
+      usd_value      NUMERIC(18,2) NOT NULL,
+      spread_usd     NUMERIC(18,2) NOT NULL,
+      spread_percent NUMERIC(6,3) NOT NULL,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_stablecoin_trades_user ON stablecoin_trades(user_id, created_at DESC);
+
     CREATE TABLE IF NOT EXISTS agent_fx_offers (
       id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       agent_id          UUID NOT NULL UNIQUE REFERENCES agents(id),

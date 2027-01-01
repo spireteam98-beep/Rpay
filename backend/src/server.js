@@ -59,6 +59,7 @@ app.use('/banking', require('./routes/banking'));
 app.use('/admin', require('./routes/admin'));
 app.use('/cards', require('./routes/nfcCards'));
 app.use('/social', require('./routes/social'));
+app.use('/stablecoins', require('./routes/stablecoins'));
 
 // Central error handler — no stack traces to clients.
 app.use((err, _req, res, _next) => {

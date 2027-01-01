@@ -15,7 +15,7 @@ const config = require('../config');
 // Ledger rails already covered by the tables above (don't list them twice).
 const COVERED_RAILS = [
   'Card', 'M-Pesa', 'M-Pesa Till', 'Waafi', 'EVC Plus', 'Zaad', 'Sahal',
-  'Fareenn P2P', 'Merchant QR', 'Referral',
+  'Fareenn P2P', 'Merchant QR', 'Referral', 'Stablecoin',
 ];
 
 const PAYOUT_STATUS = {
@@ -35,7 +35,7 @@ const round2 = (v) => Math.round(Number(v) * 100) / 100;
 
 async function listActivity(db, userId, limit = 50) {
   const rate = Number(config.kesPerUsd) || 129;
-  const [topups, p2p, shop, mobile, ledgerRows, referrals] = await Promise.all([
+  const [topups, p2p, shop, mobile, ledgerRows, referrals, coins] = await Promise.all([
     db.query(
       `SELECT id, gateway, currency, amount, fee, COALESCE(credited_at, created_at) AS at
          FROM payment_topups WHERE user_id = $1 AND status = 'SUCCEEDED'
@@ -86,6 +86,12 @@ async function listActivity(db, userId, limit = 50) {
         ORDER BY rr.created_at DESC LIMIT $2`,
       [userId, limit],
     ),
+    db.query(
+      `SELECT id, side, asset, fiat_currency, fiat_amount, coin_amount, created_at AS at
+         FROM stablecoin_trades WHERE user_id = $1
+        ORDER BY created_at DESC LIMIT $2`,
+      [userId, limit],
+    ),
   ]);
 
   const items = [];
@@ -107,6 +113,21 @@ async function listActivity(db, userId, limit = 50) {
       title: 'Referral reward', subtitle: `${r.friend_name} topped up`,
       amount: round2(r.amount), currency: r.currency,
       fee: null, status: 'Completed', at: r.at,
+    });
+  }
+
+  for (const c of coins.rows) {
+    const buy = c.side === 'BUY';
+    const fiat = `${c.fiat_currency} ${Number(c.fiat_amount).toFixed(2)}`;
+    const coin = `${Number(c.coin_amount).toFixed(2)} ${c.asset}`;
+    items.push({
+      id: `stablecoin:${c.id}`, kind: 'stablecoin', direction: 'convert',
+      title: buy ? `Bought ${c.asset}` : `Sold ${c.asset}`,
+      subtitle: buy ? `Got ${coin}` : `Got ${fiat}`,
+      // What was given up, in its own currency.
+      amount: round2(buy ? c.fiat_amount : c.coin_amount),
+      currency: buy ? c.fiat_currency : c.asset,
+      status: 'Completed', at: c.at,
     });
   }
 
