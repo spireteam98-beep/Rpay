@@ -10,11 +10,49 @@ import '../../widgets/touch_scale.dart';
 import 'auth_flow.dart';
 import 'onboarding_ui.dart';
 
-class _Country {
+/// A country for the mobile-number field: flag, name and dial code.
+class PhoneCountry {
   final String flag;
   final String name;
   final String dial;
-  const _Country(this.flag, this.name, this.dial);
+  const PhoneCountry(this.flag, this.name, this.dial);
+}
+
+/// Splits an E.164 number (+252612345678) into its country and local part.
+(PhoneCountry, String)? splitPhone(String e164) {
+  final sorted = [...phoneCountries]..sort((a, b) => b.dial.length.compareTo(a.dial.length));
+  for (final c in sorted) {
+    if (e164.startsWith(c.dial)) return (c, e164.substring(c.dial.length));
+  }
+  return null;
+}
+
+/// The country picker sheet used by the mobile-number fields.
+Future<PhoneCountry?> pickPhoneCountry(BuildContext context, PhoneCountry current) {
+  return showModalBottomSheet<PhoneCountry>(
+    context: context,
+    backgroundColor: const Color(0xFF151517),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          for (final c in phoneCountries)
+            ListTile(
+              onTap: () => Navigator.of(context).pop(c),
+              leading: Text(c.flag, style: const TextStyle(fontSize: 22)),
+              title: Text(c.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              trailing: Text(c.dial, style: const TextStyle(color: BybitPalette.muted)),
+              selected: c == current,
+              selectedTileColor: BybitPalette.surface2,
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Region codes used in the Fareenn Wallet ID.
@@ -29,22 +67,22 @@ const _regions = <String, String>{
   '9': 'Outside Somalia',
 };
 
-const _countries = [
-  _Country('🇸🇴', 'Somalia', '+252'),
-  _Country('🇰🇪', 'Kenya', '+254'),
-  _Country('🇪🇹', 'Ethiopia', '+251'),
-  _Country('🇺🇬', 'Uganda', '+256'),
-  _Country('🇹🇿', 'Tanzania', '+255'),
-  _Country('🇷🇼', 'Rwanda', '+250'),
-  _Country('🇩🇯', 'Djibouti', '+253'),
-  _Country('🇦🇪', 'United Arab Emirates', '+971'),
-  _Country('🇸🇦', 'Saudi Arabia', '+966'),
-  _Country('🇹🇷', 'Türkiye', '+90'),
-  _Country('🇬🇧', 'United Kingdom', '+44'),
-  _Country('🇺🇸', 'United States', '+1'),
-  _Country('🇨🇦', 'Canada', '+1'),
-  _Country('🇸🇪', 'Sweden', '+46'),
-  _Country('🇳🇴', 'Norway', '+47'),
+const phoneCountries = [
+  PhoneCountry('🇸🇴', 'Somalia', '+252'),
+  PhoneCountry('🇰🇪', 'Kenya', '+254'),
+  PhoneCountry('🇪🇹', 'Ethiopia', '+251'),
+  PhoneCountry('🇺🇬', 'Uganda', '+256'),
+  PhoneCountry('🇹🇿', 'Tanzania', '+255'),
+  PhoneCountry('🇷🇼', 'Rwanda', '+250'),
+  PhoneCountry('🇩🇯', 'Djibouti', '+253'),
+  PhoneCountry('🇦🇪', 'United Arab Emirates', '+971'),
+  PhoneCountry('🇸🇦', 'Saudi Arabia', '+966'),
+  PhoneCountry('🇹🇷', 'Türkiye', '+90'),
+  PhoneCountry('🇬🇧', 'United Kingdom', '+44'),
+  PhoneCountry('🇺🇸', 'United States', '+1'),
+  PhoneCountry('🇨🇦', 'Canada', '+1'),
+  PhoneCountry('🇸🇪', 'Sweden', '+46'),
+  PhoneCountry('🇳🇴', 'Norway', '+47'),
 ];
 
 /// The questions of the identity (KYC) step, one per screen.
@@ -72,7 +110,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String? _region; // region code, see _regions
   final Map<String, List<int>> _photos = {};
   final Map<String, String> _photoTypes = {};
-  _Country _country = _countries.first;
+  PhoneCountry _country = phoneCountries.first;
 
   int _index = 0;
   String? _fieldError;
@@ -88,6 +126,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.initState();
     _first = TextEditingController(text: widget.data.firstName);
     _last = TextEditingController(text: widget.data.lastName);
+    // Already given on the contact step: prefill it.
+    final split = splitPhone(widget.data.phone);
+    if (split != null) {
+      _country = split.$1;
+      _phone.text = split.$2;
+    }
     for (final c in [_first, _last, _phone, _address]) {
       c.addListener(() {
         if (_fieldError != null) _fieldError = null;
@@ -291,30 +335,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   Future<void> _pickCountry() async {
-    final picked = await showModalBottomSheet<_Country>(
-      context: context,
-      backgroundColor: const Color(0xFF151517),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          children: [
-            for (final c in _countries)
-              ListTile(
-                onTap: () => Navigator.of(context).pop(c),
-                leading: Text(c.flag, style: const TextStyle(fontSize: 22)),
-                title: Text(c.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                trailing: Text(c.dial, style: const TextStyle(color: BybitPalette.muted)),
-                selected: c == _country,
-                selectedTileColor: BybitPalette.surface2,
-              ),
-          ],
-        ),
-      ),
-    );
+    final picked = await pickPhoneCountry(context, _country);
     if (picked != null) setState(() => _country = picked);
   }
 

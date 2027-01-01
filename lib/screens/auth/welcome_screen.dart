@@ -193,11 +193,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  void _signIn() {
-    if (_busy) return;
-    _continueWithGoogle();
-  }
-
   @override
   void setState(VoidCallback fn) {
     final before = _error;
@@ -217,7 +212,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  static const _tile = Color(0xFF222222);
   static const _soft = Color(0xFFFFE5E5);
   static const _bannerRed = Color(0xFFA30000);
 
@@ -280,26 +274,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
-  Widget _roundButton(IconData icon, String label, {bool ring = false}) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: TouchScale(
-        onTap: _signIn,
-        child: Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: ring ? Colors.transparent : const Color(0x33000000),
-            border: ring ? Border.all(color: Colors.white, width: 2) : null,
-          ),
-          child: Icon(icon, color: Colors.white, size: 22),
-        ),
-      ),
-    );
-  }
-
   /// Pinned top bar: brand red at rest, frosted glass once scrolled.
   Widget _navBar(double top) {
     return ValueListenableBuilder<double>(
@@ -336,16 +310,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     children: [
                       const FareennLogo(height: 34),
                       const Spacer(),
-                      _roundButton(
-                        Icons.notifications_none_rounded,
-                        'Notifications',
-                      ),
-                      const SizedBox(width: 10),
-                      _roundButton(
-                        Icons.person_outline_rounded,
-                        'Sign in',
-                        ring: true,
-                      ),
                     ],
                   ),
                 ),
@@ -382,7 +346,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Hello, friend',
+                      'Your money,\nmade simple',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: wide ? 64 : 40,
@@ -391,88 +355,44 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         height: 1.04,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     const Text(
-                      'Total balance',
-                      style: TextStyle(color: _soft, fontSize: 16),
+                      'Send, save, plan your year and prepay bills in one wallet.',
+                      style: TextStyle(color: _soft, fontSize: 16.5, height: 1.35),
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          r'$ ••••••',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: wide ? 54 : 40,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        _roundButton(
-                          Icons.visibility_outlined,
-                          'Sign in to see your balance',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 26),
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 16,
-                      runSpacing: 12,
-                      children: [
-                        TouchScale(
-                          onTap: _signIn,
-                          child: const SizedBox(
-                            height: 48,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Log in to your wallet',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                SizedBox(width: 6),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: Colors.white,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        TouchScale(
-                          onTap: _signIn,
-                          child: Container(
-                            height: 52,
-                            padding: const EdgeInsets.symmetric(horizontal: 26),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2.5,
+                    const SizedBox(height: 22),
+                    for (final line in const [
+                      (Icons.account_balance_rounded, 'Digital banking with sub-accounts'),
+                      (Icons.receipt_long_rounded, 'Bills paid for you each month'),
+                      (Icons.lock_rounded, 'PIN and Face ID on every payment'),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: const Color(0x33000000),
+                                borderRadius: BorderRadius.circular(9),
                               ),
+                              child: Icon(line.$1, color: Colors.white, size: 17),
                             ),
-                            child: const Center(
-                              widthFactor: 1,
+                            const SizedBox(width: 12),
+                            Expanded(
                               child: Text(
-                                'Open free account',
-                                style: TextStyle(
+                                line.$2,
+                                style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
                   ],
                 ),
               ),
@@ -504,8 +424,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _reveal(1, _quickActions()),
-            const SizedBox(height: 44),
             // The Fareenn card banner is Android-only.
             if (cardFeaturesEnabled) ...[
               _reveal(2, _forYou()),
@@ -516,47 +434,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             Center(child: _legal()),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _quickActions() {
-    Widget item(IconData icon, String label) => Expanded(
-      child: TouchScale(
-        onTap: _signIn,
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: _tile,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Icon(icon, color: BybitPalette.accentIcon, size: 26),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Color(0xFFE5E5E5),
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 540),
-      child: Row(
-        children: [
-          item(Icons.north_east_rounded, 'Send'),
-          item(Icons.south_west_rounded, 'Request'),
-          item(Icons.phone_iphone_rounded, 'Top up'),
-          item(Icons.receipt_long_rounded, 'Pay bills'),
-        ],
       ),
     );
   }
@@ -600,7 +477,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 const SizedBox(height: 22),
                 TouchScale(
-                  onTap: _signIn,
+                  // Card banner (Android only): opens email sign-up.
+                  onTap: () => _openEmail(signUp: true),
                   child: Container(
                     height: 54,
                     width: wide ? null : double.infinity,
@@ -696,7 +574,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: Column(
           children: [
             const Text(
-              'Join Fareenn in seconds',
+              'Get started',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white,
@@ -708,54 +586,61 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             const SizedBox(height: 6),
             Text(
               AppleAuthService.isAvailable
-                  ? 'Sign in or create your account with Apple, Google or '
-                      "email. New here? We'll set up your profile, PIN and "
-                      'Face ID next.'
-                  : 'Sign in or create your account with Google or email. '
-                      "New here? We'll set up your profile, PIN and Face ID "
-                      'next.',
+                  ? 'Create your account with Apple or your email. '
+                      "We'll ask your name, number and email next."
+                  : 'Create your account with Google or your email. '
+                      "We'll ask your name, number and email next.",
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: BybitPalette.muted,
                 fontSize: 14.5,
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             if (_error != null) ...[
               AuthErrorBanner(_error!),
               const SizedBox(height: 14),
             ],
-            if (AppleAuthService.isAvailable) ...[
-              _appleButton(),
-              const SizedBox(height: 12),
-            ],
-            _googleButton(),
+            // iPhone: Apple and email only. Google stays for Android and web.
+            if (AppleAuthService.isAvailable)
+              _appleButton()
+            else
+              _googleButton(),
             const SizedBox(height: 12),
-            _emailButton(),
-            const SizedBox(height: 4),
-            Center(
-              child: TextButton(
-                onPressed: _busy ? null : () => _openEmail(signUp: true),
-                child: const Text.rich(
-                  TextSpan(
-                    text: 'New to Fareenn? ',
-                    style: TextStyle(color: BybitPalette.muted, fontSize: 14),
-                    children: [
-                      TextSpan(
-                        text: 'Create an account with email',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          decoration: TextDecoration.underline,
-                          decorationColor: Colors.white54,
-                        ),
-                      ),
-                    ],
+            _emailButton(
+              label: 'Sign up with email',
+              icon: Icons.person_add_alt_1_rounded,
+              onTap: () => _openEmail(signUp: true),
+            ),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                const Expanded(child: Divider(color: Colors.white12)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'Already have an account?',
+                    style: TextStyle(color: BybitPalette.muted, fontSize: 13.5),
                   ),
                 ),
-              ),
+                const Expanded(child: Divider(color: Colors.white12)),
+              ],
             ),
+            const SizedBox(height: 14),
+            _emailButton(
+              label: 'Sign in with email',
+              icon: Icons.mail_outline_rounded,
+              onTap: () => _openEmail(),
+            ),
+            if (AppleAuthService.isAvailable) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Signed up with Apple? Use Continue with Apple.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: BybitPalette.muted, fontSize: 12.5),
+              ),
+            ],
           ],
         ),
       ),
@@ -769,10 +654,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     ).push(kashRoute(EmailAuthScreen(startWithSignUp: signUp)));
   }
 
-  /// Outlined "Continue with email" — any address (Gmail, iCloud, ...).
-  Widget _emailButton() {
+  /// Outlined email button — any address (Gmail, iCloud, ...).
+  Widget _emailButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     return TouchScale(
-      onTap: _busy ? null : _openEmail,
+      onTap: _busy ? null : onTap,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 150),
         opacity: _busy ? 0.7 : 1,
@@ -783,14 +672,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Colors.white24),
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.mail_outline_rounded, color: Colors.white, size: 22),
-              SizedBox(width: 12),
+              Icon(icon, color: Colors.white, size: 22),
+              const SizedBox(width: 12),
               Text(
-                'Continue with email',
-                style: TextStyle(
+                label,
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16.5,
                   fontWeight: FontWeight.w700,
@@ -817,14 +706,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Colors.white24),
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.apple, color: Colors.white, size: 26),
-              SizedBox(width: 10),
+              const Icon(Icons.apple, color: Colors.white, size: 26),
+              const SizedBox(width: 10),
               Text(
-                'Sign in with Apple',
-                style: TextStyle(
+                _busy ? 'Signing in…' : 'Continue with Apple',
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16.5,
                   fontWeight: FontWeight.w700,

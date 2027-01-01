@@ -868,6 +868,10 @@ async function migrate() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_reviewed_by UUID REFERENCES users(id);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_reviewed_at TIMESTAMPTZ;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_reject_reason TEXT;
+    -- Sign-up contact step: Apple's hidden relay address is kept here once the
+    -- customer gives their real email, which becomes users.email.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_relay_email TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_completed_at TIMESTAMPTZ;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_wallet_number ON users(wallet_number)
       WHERE wallet_number IS NOT NULL;
     CREATE TABLE IF NOT EXISTS wallet_number_counters (

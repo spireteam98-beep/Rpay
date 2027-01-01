@@ -9,6 +9,7 @@ import '../../state/kash_app_state.dart';
 import '../../widgets/kash_widgets.dart';
 import 'agent_code_screen.dart';
 import 'biometric_setup_screen.dart';
+import 'contact_details_screen.dart';
 import 'pin_setup_screen.dart';
 import 'profile_setup_screen.dart';
 
@@ -31,6 +32,7 @@ class OnboardingData {
 
 /// The provider sign-in onboarding sequence:
 ///   1. Continue with Apple on iOS or Google elsewhere (WelcomeScreen)
+///   1b. Name, mobile number and real email      (new sign-ups only)
 ///   2. Identity (KYC) — name, phone, gender, address, ID document
 ///                                                (new users only)
 ///   3. Agent short code — optional, skippable    (new users only)
@@ -66,11 +68,34 @@ class AuthFlow {
       phone: result.phone,
     );
 
-    if (!result.profileComplete) {
+    if (result.needsContact) {
+      Navigator.of(context).push(
+        kashRoute(
+          ContactDetailsScreen(
+            data: data,
+            profileComplete: result.profileComplete,
+            hasPin: result.hasPin,
+          ),
+        ),
+      );
+      return;
+    }
+    await afterContact(context, data, result.profileComplete, result.hasPin);
+  }
+
+  /// After the contact step (or straight away when it was done before):
+  /// identity check if still due, then PIN, then Face ID.
+  static Future<void> afterContact(
+    BuildContext context,
+    OnboardingData data,
+    bool profileComplete,
+    bool hasPin,
+  ) async {
+    if (!profileComplete) {
       Navigator.of(context).push(kashRoute(ProfileSetupScreen(data: data)));
       return;
     }
-    if (!result.hasPin) {
+    if (!hasPin) {
       Navigator.of(context).push(kashRoute(PinSetupScreen(data: data)));
       return;
     }

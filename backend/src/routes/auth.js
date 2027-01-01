@@ -320,16 +320,26 @@ function isPlaceholderPhone(phone) {
 }
 
 /** The onboarding state the app needs after any Firebase provider sign-in. */
+/** Apple's "Hide My Email" addresses, which customers don't know or read. */
+function isAppleRelayEmail(value) {
+  return /@privaterelay\.appleid\.com$/i.test(String(value || '').trim());
+}
+
 function onboardingState(row) {
   return {
     // A tester who skipped the identity step (testing mode) counts as done.
-    profileComplete: !isPlaceholderPhone(row.phone) || Boolean(row.profile_completed_at),
+    // A phone given on the contact step alone doesn't complete identity.
+    profileComplete:
+      Boolean(row.profile_completed_at) ||
+      (!isPlaceholderPhone(row.phone) && !row.contact_completed_at),
+    // Name, mobile number and a real email, asked once after sign-up.
+    needsContact: isPlaceholderPhone(row.phone) || isAppleRelayEmail(row.email),
     hasPin: Boolean(row.pin_hash),
     profile: {
       firstName: row.first_name || '',
       lastName: row.last_name || '',
       fullName: row.full_name || '',
-      email: row.email || '',
+      email: isAppleRelayEmail(row.email) ? '' : row.email || '',
       phone: isPlaceholderPhone(row.phone) ? '' : row.phone,
     },
   };
@@ -390,7 +400,7 @@ router.post('/firebase', async (req, res, next) => {
 
     const userColumns = `id, full_name, first_name, last_name, email, phone, pin_hash,
                          firebase_uid, deletion_requested_at, status,
-                         profile_completed_at, kyc_status`;
+                         profile_completed_at, kyc_status, contact_completed_at`;
 
     let user = (
       await pool.query(`SELECT ${userColumns} FROM users WHERE firebase_uid = $1`, [firebaseUid])
@@ -539,6 +549,88 @@ router.post('/profile/skip', requireAuth, async (req, res, next) => {
     next(err);
   } finally {
     client.release();
+  }
+});
+
+/**
+ * POST /auth/contact { firstName, lastName, phone, email } — the step right
+ * after a new Apple, Google or email sign-up. Saves the name and mobile
+ * number. A different email is not switched over straight away: a code goes
+ * to it (the same 'email_change' flow as Profile), and
+ * POST /auth/email/change/confirm makes it the account email. Apple's
+ * generated relay address is kept aside in apple_relay_email.
+ */
+router.post('/contact', requireAuth, async (req, res, next) => {
+  try {
+    const firstName = String(req.body?.firstName || '').trim();
+    const lastName = String(req.body?.lastName || '').trim();
+    const phone = String(req.body?.phone || '').replace(/[\s\-()]/g, '');
+    const newEmail = normalizeEmail(req.body?.email);
+
+    if (!firstName || !lastName) {
+      return res.status(400).json({ error: 'Enter your first and last name' });
+    }
+    if (firstName.length > 50 || lastName.length > 50) {
+      return res.status(400).json({ error: 'Names must be 50 characters or fewer' });
+    }
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+      return res.status(400).json({ error: 'Enter a valid mobile number' });
+    }
+    if (!isEmail(newEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
+    }
+    if (isAppleRelayEmail(newEmail)) {
+      return res
+        .status(400)
+        .json({ error: 'Enter your own email, not the one Apple made for you' });
+    }
+
+    const user = (
+      await pool.query('SELECT email FROM users WHERE id = $1', [req.userId])
+    ).rows[0];
+    if (!user) return res.status(404).json({ error: 'Account not found' });
+
+    const phoneTaken = await pool.query(
+      'SELECT 1 FROM users WHERE phone = $1 AND id != $2',
+      [phone, req.userId],
+    );
+    if (phoneTaken.rows.length > 0) {
+      return res.status(409).json({ error: 'An account with this mobile number already exists' });
+    }
+    const sameEmail = normalizeEmail(user.email) === newEmail;
+    if (!sameEmail) {
+      const emailTaken = await pool.query(
+        'SELECT 1 FROM users WHERE LOWER(email) = $1 AND id != $2',
+        [newEmail, req.userId],
+      );
+      if (emailTaken.rows.length > 0) {
+        return res.status(409).json({ error: 'An account with this email already exists' });
+      }
+    }
+
+    const fullName = `${firstName} ${lastName}`;
+    await pool.query(
+      `UPDATE users
+          SET first_name = $1, last_name = $2, full_name = $3, phone = $4,
+              apple_relay_email = CASE WHEN email ~* '@privaterelay\\.appleid\\.com$'
+                                       THEN email ELSE apple_relay_email END,
+              contact_completed_at = now()
+        WHERE id = $5`,
+      [firstName, lastName, fullName, phone, req.userId],
+    );
+
+    const body = { firstName, lastName, fullName, phone, email: newEmail };
+    if (sameEmail) return res.json({ ...body, emailConfirmed: true });
+
+    const sent = await createAndSendEmailOtp(req.userId, newEmail, fullName, 'email_change');
+    res.json({
+      ...body,
+      emailConfirmed: false,
+      emailCodeSent: sent.sent,
+      ...(sent.sent ? {} : { warning: "We couldn't send the code. Tap Resend." }),
+    });
+  } catch (err) {
+    next(err);
   }
 });
 

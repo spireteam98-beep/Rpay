@@ -291,6 +291,42 @@ class ApiService {
     );
   }
 
+  /// The contact step after a new sign-up: name, mobile number and the
+  /// customer's own email. When the email differs from the account's (for
+  /// example Apple's hidden relay address), the backend sends a code to it
+  /// and `emailConfirmed` is false until [confirmEmailChange] succeeds.
+  static Future<Map<String, dynamic>> saveContact({
+    required String firstName,
+    required String lastName,
+    required String phone,
+    required String email,
+  }) async {
+    http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('$baseUrl/auth/contact'),
+            headers: _headers(authed: true),
+            body: jsonEncode({
+              'firstName': firstName,
+              'lastName': lastName,
+              'phone': phone,
+              'email': email,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {
+      throw ApiException(
+        "Can't reach Fareenn right now. Check your connection and try again.",
+      );
+    }
+    final body = _decodeObject(res.body);
+    if (res.statusCode == 200) return body;
+    throw ApiException(
+      body['error'] as String? ?? 'Could not save your details.',
+    );
+  }
+
   /// Signs in (or silently registers) via a Telegram Mini App session.
   /// [initData] is the raw `Telegram.WebApp.initData` string — the backend
   /// re-verifies its signature, this call never trusts it client-side.
@@ -3041,6 +3077,7 @@ class FirebaseSignInResult {
   final bool isNewUser;
   final bool profileComplete;
   final bool hasPin;
+  final bool needsContact;
   final String firstName;
   final String lastName;
   final String fullName;
@@ -3051,6 +3088,7 @@ class FirebaseSignInResult {
     required this.isNewUser,
     required this.profileComplete,
     required this.hasPin,
+    this.needsContact = false,
     required this.firstName,
     required this.lastName,
     required this.fullName,
@@ -3067,6 +3105,7 @@ class FirebaseSignInResult {
       isNewUser: json['isNewUser'] == true,
       profileComplete: json['profileComplete'] == true,
       hasPin: json['hasPin'] == true,
+      needsContact: json['needsContact'] == true,
       firstName: str('firstName'),
       lastName: str('lastName'),
       fullName: str('fullName'),
