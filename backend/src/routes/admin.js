@@ -8,7 +8,6 @@ const config = require('../config');
 const ledger = require('../services/ledger');
 const exchange = require('../services/exchange');
 const compliance = require('../services/compliance');
-const { creditAgentCommission } = require('../services/commission');
 const { mountKycReview } = require('./kycReviewRoutes');
 const { payoutToMpesa, payoutToTill } = require('../services/paystackTransfers');
 const payouts = require('../services/payouts');
@@ -17,7 +16,6 @@ const payouts = require('../services/payouts');
 // amount — customer onboarding ($1) already existed in auth.js; merchant
 // onboarding pays more since a merchant drives recurring transaction volume.
 // card_issuance is plumbed in ahead of the Fareenn Card feature shipping.
-const MERCHANT_ONBOARDING_COMMISSION_USD = 5;
 
 const router = express.Router();
 
@@ -843,12 +841,6 @@ router.post('/merchants', async (req, res, next) => {
        RETURNING *`,
       [user.id, name, await uniqueTillNumber(client), businessType, phone, req.userId, referringAgent?.id || null],
     );
-    if (referringAgent) {
-      await creditAgentCommission(
-        client, referringAgent, 'merchant_onboarding', 'USD',
-        MERCHANT_ONBOARDING_COMMISSION_USD, user.id,
-      );
-    }
     await client.query('COMMIT');
     res.status(201).json({ merchant: inserted.rows[0] });
   } catch (err) {
@@ -880,17 +872,6 @@ router.post('/merchants/:id/approve', async (req, res, next) => {
       [req.userId, req.params.id],
     );
 
-    if (before.status !== 'ACTIVE' && before.referred_by_agent_id) {
-      const agent = (
-        await client.query('SELECT * FROM agents WHERE id = $1', [before.referred_by_agent_id])
-      ).rows[0];
-      if (agent) {
-        await creditAgentCommission(
-          client, agent, 'merchant_onboarding', 'USD',
-          MERCHANT_ONBOARDING_COMMISSION_USD, rows.rows[0].owner_id,
-        );
-      }
-    }
 
     await client.query('COMMIT');
     const m = rows.rows[0];

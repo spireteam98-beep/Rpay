@@ -38,7 +38,11 @@ void main() {
     expect(find.text('Become a Fareenn agent'), findsOneWidget);
     expect(find.text('Apply'), findsOneWidget);
 
-    await _pump(tester, _State(status: 'PENDING_REVIEW'), const HomeAgentCard());
+    await _pump(
+      tester,
+      _State(status: 'PENDING_REVIEW'),
+      const HomeAgentCard(),
+    );
     expect(find.text('Agent application sent'), findsOneWidget);
 
     await _pump(tester, _State(status: 'ACTIVE'), const HomeAgentCard());
@@ -47,10 +51,11 @@ void main() {
 
   testWidgets('agent code prompt shows only when needed', (tester) async {
     Widget opener() => Builder(
-      builder: (context) => TextButton(
-        onPressed: () => maybeAskAgentCode(context),
-        child: const Text('go'),
-      ),
+      builder:
+          (context) => TextButton(
+            onPressed: () => maybeAskAgentCode(context),
+            child: const Text('go'),
+          ),
     );
 
     await _pump(tester, _State(ask: false), opener());
@@ -62,10 +67,10 @@ void main() {
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
     expect(find.text('Who introduced you to Fareenn?'), findsOneWidget);
-    expect(find.text('Link my agent'), findsOneWidget);
+    expect(find.text('Confirm'), findsOneWidget);
 
     // Empty code: explains instead of calling the server.
-    await tester.tap(find.text('Link my agent'));
+    await tester.tap(find.text('Confirm'));
     await tester.pump();
     expect(find.text("Enter your agent's code"), findsOneWidget);
 

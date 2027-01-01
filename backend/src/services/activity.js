@@ -15,7 +15,7 @@ const config = require('../config');
 // Ledger rails already covered by the tables above (don't list them twice).
 const COVERED_RAILS = [
   'Card', 'M-Pesa', 'M-Pesa Till', 'Waafi', 'EVC Plus', 'Zaad', 'Sahal',
-  'Fareenn P2P', 'Merchant QR',
+  'Fareenn P2P', 'Merchant QR', 'Referral',
 ];
 
 const PAYOUT_STATUS = {
@@ -35,7 +35,7 @@ const round2 = (v) => Math.round(Number(v) * 100) / 100;
 
 async function listActivity(db, userId, limit = 50) {
   const rate = Number(config.kesPerUsd) || 129;
-  const [topups, p2p, shop, mobile, ledgerRows] = await Promise.all([
+  const [topups, p2p, shop, mobile, ledgerRows, referrals] = await Promise.all([
     db.query(
       `SELECT id, gateway, currency, amount, fee, COALESCE(credited_at, created_at) AS at
          FROM payment_topups WHERE user_id = $1 AND status = 'SUCCEEDED'
@@ -79,6 +79,13 @@ async function listActivity(db, userId, limit = 50) {
         WHERE e.account_name LIKE 'Customer % wallet'`,
       [userId, COVERED_RAILS, limit],
     ),
+    db.query(
+      `SELECT rr.id, rr.currency, rr.amount, rr.created_at AS at, u.full_name AS friend_name
+         FROM referral_rewards rr JOIN users u ON u.id = rr.referred_user_id
+        WHERE rr.referrer_user_id = $1
+        ORDER BY rr.created_at DESC LIMIT $2`,
+      [userId, limit],
+    ),
   ]);
 
   const items = [];
@@ -91,6 +98,15 @@ async function listActivity(db, userId, limit = 50) {
       amount: round2(t.amount), currency: t.currency,
       fee: Number(t.fee) > 0 ? round2(t.fee) : null,
       status: 'Completed', at: t.at,
+    });
+  }
+
+  for (const r of referrals.rows) {
+    items.push({
+      id: `referral:${r.id}`, kind: 'referral', direction: 'in',
+      title: 'Referral reward', subtitle: `${r.friend_name} topped up`,
+      amount: round2(r.amount), currency: r.currency,
+      fee: null, status: 'Completed', at: r.at,
     });
   }
 

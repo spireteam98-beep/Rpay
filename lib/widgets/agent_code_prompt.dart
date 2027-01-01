@@ -60,7 +60,7 @@ class _AgentCodeSheetState extends State<_AgentCodeSheet> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Linked to $name. Thank you!')));
+      ).showSnackBar(SnackBar(content: Text('Thanks! $name gets the credit.')));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -127,7 +127,7 @@ class _AgentCodeSheetState extends State<_AgentCodeSheet> {
               ),
               const SizedBox(height: 6),
               const Text(
-                "Enter your Fareenn agent's code so they get credit for helping you. You only do this once, and it costs you nothing.",
+                "Enter your agent's code, or the Wallet ID of the friend who invited you, so they get credit. You only do this once, and it costs you nothing.",
                 style: TextStyle(
                   color: BybitPalette.muted2,
                   fontSize: 13.5,
@@ -152,7 +152,7 @@ class _AgentCodeSheetState extends State<_AgentCodeSheet> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: BybitPalette.input,
-                  hintText: 'Agent code, e.g. AG123456',
+                  hintText: 'Agent code or Wallet ID, e.g. 0007',
                   hintStyle: const TextStyle(
                     color: BybitPalette.muted,
                     fontWeight: FontWeight.w500,
@@ -172,7 +172,7 @@ class _AgentCodeSheetState extends State<_AgentCodeSheet> {
               ),
               const SizedBox(height: 16),
               BybitPrimaryButton(
-                label: _saving ? 'Linking…' : 'Link my agent',
+                label: _saving ? 'Saving…' : 'Confirm',
                 enabled: !_saving,
                 onTap: _link,
               ),

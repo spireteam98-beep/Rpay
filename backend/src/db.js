@@ -625,6 +625,20 @@ async function migrate() {
     -- When the app last asked this customer for their agent code ("Skip").
     ALTER TABLE users ADD COLUMN IF NOT EXISTS agent_prompt_skipped_at TIMESTAMPTZ;
 
+    -- Friend referrals: an ordinary user who invited this one (by Wallet ID)
+    -- earns the same share of each top-up as an agent would.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id UUID REFERENCES users(id);
+    CREATE TABLE IF NOT EXISTS referral_rewards (
+      id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      referrer_user_id UUID NOT NULL REFERENCES users(id),
+      referred_user_id UUID NOT NULL REFERENCES users(id),
+      topup_id         UUID NOT NULL UNIQUE REFERENCES payment_topups(id),
+      currency         TEXT NOT NULL,
+      amount           NUMERIC(18,2) NOT NULL,
+      created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_referral_rewards_referrer ON referral_rewards(referrer_user_id);
+
     CREATE TABLE IF NOT EXISTS agent_fx_offers (
       id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       agent_id          UUID NOT NULL UNIQUE REFERENCES agents(id),

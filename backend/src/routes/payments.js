@@ -6,7 +6,7 @@ const config = require('../config');
 const ledger = require('../services/ledger');
 const notify = require('../services/notify');
 const { topUpFee } = require('../services/pricing');
-const { creditTopUpCommission } = require('../services/commission');
+const { creditTopUpCommission, creditTopUpReferral } = require('../services/commission');
 const compliance = require('../services/compliance');
 
 const router = express.Router();
@@ -304,12 +304,26 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
   const commissionUsd = commission
     ? Math.min(feeUsd, Number(compliance.toUsd(commission.amount, topUp.currency).toFixed(2)))
     : 0;
+  // No agent? The friend who invited them gets the same share, in their wallet.
+  const referral = commission
+    ? null
+    : await creditTopUpReferral(client, topUp, {
+        percent: config.agentTopUpCommissionPercent,
+        fee: Number(topUp.fee || 0),
+      });
+  const referralUsd = referral
+    ? Math.min(feeUsd, Number(compliance.toUsd(referral.amount, topUp.currency).toFixed(2)))
+    : 0;
   const entries = [
     { accountName: `${GATEWAY_RAIL[topUp.gateway]} settlement`, direction: 'debit', amountUsd: totalUsd, memo: topUp.provider_ref || topUp.id },
     { accountName: `Customer ${topUp.currency} wallet`, direction: 'credit', amountUsd: usd, memo: `${topUp.amount} ${topUp.currency} credited` },
   ];
-  if (feeUsd - commissionUsd > 0) {
-    entries.push({ accountName: 'Top-up fee revenue', direction: 'credit', amountUsd: Number((feeUsd - commissionUsd).toFixed(2)), memo: `${topUp.fee} ${topUp.currency} fee` });
+  const revenueUsd = Number((feeUsd - commissionUsd - referralUsd).toFixed(2));
+  if (revenueUsd > 0) {
+    entries.push({ accountName: 'Top-up fee revenue', direction: 'credit', amountUsd: revenueUsd, memo: `${topUp.fee} ${topUp.currency} fee` });
+  }
+  if (referralUsd > 0) {
+    entries.push({ accountName: 'Referral rewards', direction: 'credit', amountUsd: referralUsd, memo: `Referral reward ${referral.amount} ${topUp.currency}` });
   }
   if (commissionUsd > 0) {
     entries.push({ accountName: 'Agent commission', direction: 'credit', amountUsd: commissionUsd, memo: `Top-up commission ${commission.amount} ${topUp.currency}` });
@@ -320,15 +334,35 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
     { title: `${GATEWAY_RAIL[topUp.gateway]} top-up`, rail: GATEWAY_RAIL[topUp.gateway] },
     entries,
   );
+  if (referralUsd > 0) {
+    // The inviter's side: shows as "Referral reward" in their activity.
+    await ledger.postWithClient(
+      client,
+      referral.referrer.id,
+      { title: 'Referral reward', rail: 'Referral' },
+      [
+        { accountName: 'Referral rewards', direction: 'debit', amountUsd: referralUsd, memo: topUp.id },
+        { accountName: `Customer ${topUp.currency} wallet`, direction: 'credit', amountUsd: referralUsd, memo: `${referral.amount} ${topUp.currency} referral reward` },
+      ],
+    );
+  }
 
-  return { topUp: credited, credited: true, alreadyCredited: false, commission };
+  return { topUp: credited, credited: true, alreadyCredited: false, commission, referral };
 }
 
 /** After the top-up is committed: tell the agent what they earned. */
 function notifyAgentCommission(result) {
+  const t = result?.topUp;
+  const r = result?.referral;
+  if (r) {
+    notify.notifyUser(r.referrer.id, {
+      title: 'Referral reward',
+      body: `You earned ${t.currency} ${Number(r.amount).toFixed(2)} because a friend you invited topped up.`,
+      kind: 'referral',
+    });
+  }
   const c = result?.commission;
   if (!c) return;
-  const t = result.topUp;
   notify.notifyUser(c.agent.user_id, {
     title: 'Commission earned',
     body: `You earned ${t.currency} ${c.own.toFixed(2)} from a customer's ${t.currency} ${Number(t.amount).toFixed(2)} top-up.`,

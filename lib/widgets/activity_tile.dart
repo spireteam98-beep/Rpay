@@ -23,6 +23,7 @@ String formatWhen(DateTime t) {
 
 IconData _icon(ActivityItem i) => switch (i.kind) {
   'topup' => Icons.add_rounded,
+  'referral' => Icons.card_giftcard_rounded,
   'convert' => Icons.swap_horiz_rounded,
   'payment' => Icons.storefront_rounded,
   'mobile_send' => Icons.phone_iphone_rounded,

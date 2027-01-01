@@ -7,7 +7,6 @@ const custody = require('../services/custody');
 const config = require('../config');
 const email = require('../services/email');
 const storage = require('../services/storage');
-const { creditAgentCommission } = require('../services/commission');
 const firebaseAuth = require('../services/firebaseAuth');
 const kycReview = require('../services/kycReview');
 
@@ -230,11 +229,6 @@ router.post('/signup', async (req, res, next) => {
        ON CONFLICT (account_number) DO NOTHING`,
       [user.id, String(fullName).trim(), accountNumber(user.id)],
     );
-
-    if (referringAgent) {
-      const ONBOARDING_COMMISSION_USD = 1;
-      await creditAgentCommission(pool, referringAgent, 'onboarding', 'USD', ONBOARDING_COMMISSION_USD, user.id);
-    }
 
     const emailVerification = await createAndSendEmailOtp(user.id, cleanEmail, fullName);
     await logLoginEvent(user.id, 'login', 'signup', req);
@@ -669,12 +663,12 @@ router.post('/profile/complete', requireAuth, async (req, res, next) => {
 router.post('/agent-code', requireAuth, async (req, res, next) => {
   const client = await pool.connect();
   try {
-    const code = String(req.body?.agentCode || '').trim();
-    if (!code) return res.status(400).json({ error: 'Enter the agent code' });
+    const code = String(req.body?.agentCode || '').trim().replace(/^#/, '');
+    if (!code) return res.status(400).json({ error: "Enter the agent code or your friend's Wallet ID" });
 
     await client.query('BEGIN');
     const me = (
-      await client.query('SELECT id, referred_by_agent_id FROM users WHERE id = $1 FOR UPDATE', [
+      await client.query('SELECT id, referred_by_agent_id, referred_by_user_id FROM users WHERE id = $1 FOR UPDATE', [
         req.userId,
       ])
     ).rows[0];
@@ -682,9 +676,46 @@ router.post('/agent-code', requireAuth, async (req, res, next) => {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'User not found' });
     }
-    if (me.referred_by_agent_id) {
+    if (me.referred_by_agent_id || me.referred_by_user_id) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Your account is already linked to an agent' });
+      return res.status(409).json({ error: 'You have already told us who introduced you' });
+    }
+    // A friend's Wallet ID (0001) instead of an agent code.
+    if (/^\d{1,6}$/.test(code)) {
+      const walletNumber = code.length < 4 ? code.padStart(4, '0') : code;
+      const friend = (
+        await client.query('SELECT id, full_name, wallet_number FROM users WHERE wallet_number = $1', [walletNumber])
+      ).rows[0];
+      if (!friend) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'No Fareenn user has that Wallet ID' });
+      }
+      if (friend.id === req.userId) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: "You can't use your own Wallet ID" });
+      }
+      // If the friend is an active agent, link the agent so it counts there.
+      const friendAgent = (
+        await client.query("SELECT * FROM agents WHERE user_id = $1 AND status = 'ACTIVE'", [friend.id])
+      ).rows[0];
+      if (friendAgent) {
+        await client.query(
+          'UPDATE users SET referred_by_agent_id = $1, agent_linked_at = now() WHERE id = $2',
+          [friendAgent.id, req.userId],
+        );
+      } else {
+        await client.query(
+          'UPDATE users SET referred_by_user_id = $1, agent_linked_at = now() WHERE id = $2',
+          [friend.id, req.userId],
+        );
+      }
+      await client.query('COMMIT');
+      return res.json({
+        agentName: friendAgent ? friendAgent.business_name : friend.full_name,
+        agentCode: friendAgent ? friendAgent.agent_code : null,
+        walletId: friend.wallet_number,
+        isFriend: !friendAgent,
+      });
     }
     const agent = (
       await client.query(
@@ -704,8 +735,8 @@ router.post('/agent-code', requireAuth, async (req, res, next) => {
       'UPDATE users SET referred_by_agent_id = $1, agent_linked_at = now() WHERE id = $2',
       [agent.id, req.userId],
     );
-    const ONBOARDING_COMMISSION_USD = 1;
-    await creditAgentCommission(client, agent, 'onboarding', 'USD', ONBOARDING_COMMISSION_USD, req.userId);
+    // Agents earn 1.5% of their customers' top-ups (see commission.js);
+    // there is no sign-up bonus.
     await client.query('COMMIT');
     res.json({ agentName: agent.business_name, agentCode: agent.agent_code, tier: agent.tier });
   } catch (err) {
@@ -1020,8 +1051,11 @@ router.get('/me', requireAuth, async (req, res, next) => {
               wallet_number, kyc_status, kyc_reject_reason, region_code,
               (pin_hash IS NOT NULL) AS has_pin,
               (password_hash IS NOT NULL) AS has_password,
-              (referred_by_agent_id IS NOT NULL) AS has_agent,
-              (SELECT business_name FROM agents WHERE id = users.referred_by_agent_id) AS agent_name,
+              (referred_by_agent_id IS NOT NULL OR referred_by_user_id IS NOT NULL) AS has_agent,
+              COALESCE(
+                (SELECT business_name FROM agents WHERE id = users.referred_by_agent_id),
+                (SELECT full_name FROM users r WHERE r.id = users.referred_by_user_id)
+              ) AS agent_name,
               (SELECT agent_code FROM agents WHERE id = users.referred_by_agent_id) AS agent_code,
               (SELECT status FROM agents WHERE user_id = users.id) AS my_agent_status,
               (SELECT agent_code FROM agents WHERE user_id = users.id) AS my_agent_code,

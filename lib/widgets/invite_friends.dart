@@ -7,20 +7,19 @@ import '../state/kash_app_state.dart';
 import 'bybit_wallet_ui.dart';
 import 'touch_scale.dart';
 
-/// The invite message: the iPhone install link plus the referral code the
-/// new person enters when the app asks "Who introduced you?" (yours if you
-/// are an agent, otherwise your agent's) and your Wallet ID.
+/// The invite message: the iPhone install link plus the code the new person
+/// enters when the app asks "Who introduced you?": your agent code if you
+/// are an agent, otherwise your Wallet ID.
 String inviteMessage(KashAppState s) {
-  final code = s.inviteAgentCode;
-  final walletId = s.walletNumber;
+  // Agents share their agent code; everyone else shares their Wallet ID.
+  // Either way the inviter earns a share of the new user's top-ups.
+  final walletId = s.walletNumber ?? '';
+  final code = s.isActiveAgent ? (s.inviteAgentCode ?? walletId) : walletId;
   return [
     'Join me on Fareenn: send money, pay shops and top up in seconds.',
     '',
     'Install on iPhone: $kInviteInstallUrl',
-    if (code != null && code.isNotEmpty)
-      'When the app asks who introduced you, enter code $code.',
-    if (walletId != null && walletId.isNotEmpty)
-      'Then send me money with my Wallet ID $walletId.',
+    if (code.isNotEmpty) 'When the app asks who introduced you, enter $code.',
   ].join('\n');
 }
 
@@ -66,7 +65,7 @@ class HomeInviteTile extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Share the app link with your code',
+                      'Earn 1.5% of every top-up they make',
                       style: TextStyle(
                         color: BybitPalette.muted,
                         fontSize: 12.5,

@@ -81,7 +81,8 @@ class _AgentStatsPanelState extends State<AgentStatsPanel> {
                     'From top-ups (${pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct.toString()}%)',
                     _usd(c['topUpUsd']),
                   ),
-                  _line('Sign-up bonuses', _usd(c['onboardingUsd'])),
+                  if (_n(c['onboardingUsd']) > 0)
+                    _line('Earlier sign-up bonuses', _usd(c['onboardingUsd'])),
                   if (_n(c['otherUsd']) > 0)
                     _line('Other', _usd(c['otherUsd'])),
                 ],
