@@ -15,6 +15,7 @@ import 'agent_mobile_money_queue_screen.dart';
 import 'agent_network_screen.dart';
 import 'agent_p2p_queue_screen.dart';
 import 'agent_usd_topup_queue_screen.dart';
+import '../widgets/agent_stats_panel.dart';
 
 /// Agent hub: onboard as an agent, share a referral code that onboards new
 /// customers, and assist walk-in customers with cash deposits/withdrawals —
@@ -86,9 +87,10 @@ class _AgentScreenState extends State<AgentScreen> {
       setState(() {
         _agent = Map<String, dynamic>.from(result['agent'] as Map);
       });
+      context.read<KashAppState>().markAgentApplied();
       BybitToast.success(
         context,
-        'Application submitted — waiting for admin approval.',
+        'Application submitted. We will notify you once it is approved.',
       );
     } on ApiException catch (err) {
       if (!mounted) return;
@@ -453,7 +455,7 @@ class _AgentScreenState extends State<AgentScreen> {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Share your agent code so new customers get credit to your account.',
+          'Share your agent code. Customers who join with it are yours, and you earn 1.5% of every top-up they make.',
           style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
         ),
         if (!isActive) ...[
@@ -502,6 +504,10 @@ class _AgentScreenState extends State<AgentScreen> {
                 ),
             ],
           ),
+        ],
+        if (isActive) ...[
+          const SizedBox(height: 20),
+          const AgentStatsPanel(),
         ],
         const SizedBox(height: 20),
         TouchScale(

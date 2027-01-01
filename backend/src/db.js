@@ -618,7 +618,12 @@ async function migrate() {
     ALTER TABLE agent_commissions DROP CONSTRAINT IF EXISTS agent_commissions_kind_check;
     ALTER TABLE agent_commissions
       ADD CONSTRAINT agent_commissions_kind_check
-      CHECK (kind IN ('deposit','withdrawal','onboarding','merchant_onboarding','card_issuance','p2p','override','mobile_money_payout'));
+      CHECK (kind IN ('deposit','withdrawal','onboarding','merchant_onboarding','card_issuance','p2p','override','mobile_money_payout','topup'));
+    -- A top-up pays its referring agent at most once.
+    ALTER TABLE agent_commissions ADD COLUMN IF NOT EXISTS topup_id UUID REFERENCES payment_topups(id);
+    CREATE INDEX IF NOT EXISTS idx_agent_commissions_topup ON agent_commissions(topup_id);
+    -- When the app last asked this customer for their agent code ("Skip").
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS agent_prompt_skipped_at TIMESTAMPTZ;
 
     CREATE TABLE IF NOT EXISTS agent_fx_offers (
       id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -39,6 +39,7 @@ import '../services/api_service.dart';
 import '../services/realtime_service.dart';
 import '../services/push_service.dart';
 import '../constants/brand.dart';
+import '../widgets/home_agent_card.dart';
 
 /// Wallet home — red brand header with a dotted texture, then a charcoal
 /// sheet that rises over it holding quick actions, a promo card,
@@ -685,6 +686,8 @@ class _WalletScreenState extends State<WalletScreen> {
         children: [
           if (showQuickActions) ...[
             _quickActions(context),
+            const SizedBox(height: 24),
+            const HomeAgentCard(),
             const SizedBox(height: 34),
           ],
           if (cardFeaturesEnabled) ...[

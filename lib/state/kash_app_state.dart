@@ -156,6 +156,12 @@ class KashAppState extends ChangeNotifier {
       _email = me['email'] as String? ?? _email;
       _avatarUrl = me['avatar_url'] as String?;
       _walletNumber = me['wallet_number'] as String?;
+      _hasAgent = me['has_agent'] == true;
+      _agentName = me['agent_name'] as String?;
+      _myAgentStatus = me['my_agent_status'] as String?;
+      _agentPromptSkippedAt = DateTime.tryParse(
+        me['agent_prompt_skipped_at']?.toString() ?? '',
+      );
       _kycStatus = me['kyc_status'] as String?;
       _kycRejectReason = me['kyc_reject_reason'] as String?;
       _username = me['username'] as String?;
@@ -313,6 +319,43 @@ class KashAppState extends ChangeNotifier {
 
   /// Short Fareenn account number, issued once KYC is approved.
   String? get walletNumber => _walletNumber;
+
+  // ── Referring agent ──────────────────────────────────────────────
+  bool _hasAgent = false;
+  String? _agentName;
+  String? _myAgentStatus; // this user's own agent application, if any
+  DateTime? _agentPromptSkippedAt;
+  bool get hasAgent => _hasAgent;
+  String? get agentName => _agentName;
+  String? get myAgentStatus => _myAgentStatus;
+  bool get isActiveAgent => _myAgentStatus == 'ACTIVE';
+
+  /// Ask for the referring agent's code: not linked yet, not an agent
+  /// themselves, and not skipped in the last 24 hours.
+  bool get shouldAskAgentCode {
+    if (!ApiService.hasSession || _hasAgent || _myAgentStatus != null) {
+      return false;
+    }
+    final skipped = _agentPromptSkippedAt;
+    return skipped == null ||
+        DateTime.now().difference(skipped) > const Duration(hours: 24);
+  }
+
+  void markAgentLinked(String name) {
+    _hasAgent = true;
+    _agentName = name;
+    notifyListeners();
+  }
+
+  void markAgentPromptSkipped() {
+    _agentPromptSkippedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  void markAgentApplied() {
+    _myAgentStatus ??= 'PENDING_REVIEW';
+    notifyListeners();
+  }
 
   /// PENDING_REVIEW, APPROVED or REJECTED (null before KYC was submitted).
   String? get kycStatus => _kycStatus;

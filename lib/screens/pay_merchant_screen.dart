@@ -7,6 +7,7 @@ import '../state/kash_app_state.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/pin_verification_sheet.dart';
 import '../widgets/polish.dart';
+import '../widgets/agent_code_prompt.dart';
 
 /// Reached by scanning a merchant's QR code or opening their payment link
 /// (fareenn.com/app/ with a `pay` query param set to the till number — see
@@ -72,6 +73,8 @@ class _PayMerchantScreenState extends State<PayMerchantScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    await maybeAskAgentCode(context);
+    if (!mounted) return;
     // Same transaction-PIN gate as Send: no money leaves without it.
     if (!await confirmWithPin(context) || !mounted) return;
     setState(() => _paying = true);

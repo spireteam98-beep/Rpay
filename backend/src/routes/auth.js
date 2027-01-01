@@ -717,6 +717,19 @@ router.post('/agent-code', requireAuth, async (req, res, next) => {
 });
 
 /**
+ * POST /auth/agent-code/skip — "Skip for now" on the agent-code prompt.
+ * The app asks again after a day (see agent_prompt_skipped_at in /auth/me).
+ */
+router.post('/agent-code/skip', requireAuth, async (req, res, next) => {
+  try {
+    await pool.query('UPDATE users SET agent_prompt_skipped_at = now() WHERE id = $1', [req.userId]);
+    res.json({ skipped: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * POST /auth/login { email, password } — primary sign-in method now that
  * every new account sets a password at signup. Accounts created before
  * password signup existed have no password_hash and always reject here;
@@ -1006,7 +1019,11 @@ router.get('/me', requireAuth, async (req, res, next) => {
               username, wallet_id_type, avatar_url, notify_push, notify_email,
               wallet_number, kyc_status, kyc_reject_reason, region_code,
               (pin_hash IS NOT NULL) AS has_pin,
-              (password_hash IS NOT NULL) AS has_password
+              (password_hash IS NOT NULL) AS has_password,
+              (referred_by_agent_id IS NOT NULL) AS has_agent,
+              (SELECT business_name FROM agents WHERE id = users.referred_by_agent_id) AS agent_name,
+              (SELECT status FROM agents WHERE user_id = users.id) AS my_agent_status,
+              agent_prompt_skipped_at
          FROM users WHERE id = $1`,
       [req.userId],
     );

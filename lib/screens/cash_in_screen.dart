@@ -11,6 +11,7 @@ import '../widgets/touch_scale.dart';
 import 'buy_usd_screen.dart';
 import '../constants/features.dart';
 import 'p2p_buy_screen.dart';
+import '../widgets/agent_code_prompt.dart';
 
 enum _CashInStep { method, amount, process }
 
@@ -54,6 +55,15 @@ class _CashInScreenState extends State<CashInScreen> {
   String _gateway = _gateways.first.$1;
 
   double get _amount => double.tryParse(_amountText) ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Before topping up: ask who their agent is, if we don't know yet.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeAskAgentCode(context);
+    });
+  }
 
   void _tapDigit(String digit) {
     if (digit == '.') {
@@ -671,6 +681,8 @@ class _ProcessStep extends StatelessWidget {
                   'Transaction successful',
                   '${currency.toUpperCase()} ${amount.toStringAsFixed(2)} has been added to your wallet.',
                 );
+                // And after, unless they already answered or skipped today.
+                if (context.mounted) await maybeAskAgentCode(context);
               },
             ),
           ),

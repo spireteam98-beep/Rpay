@@ -24,17 +24,52 @@ async function creditAgentCommission(client, agent, kind, currency, amount, rela
   }
 }
 
-async function creditOne(client, agentId, kind, currency, amount, relatedUserId) {
+async function creditOne(client, agentId, kind, currency, amount, relatedUserId, topUpId = null) {
   const amountUsd = compliance.toUsd(amount, currency);
   await client.query(
     `UPDATE agents SET commission_balance = commission_balance + $1 WHERE id = $2`,
     [amountUsd, agentId],
   );
   await client.query(
-    `INSERT INTO agent_commissions (agent_id, kind, currency, amount, related_user_id)
-     VALUES ($1,$2,$3,$4,$5)`,
-    [agentId, kind, currency, amount, relatedUserId],
+    `INSERT INTO agent_commissions (agent_id, kind, currency, amount, related_user_id, topup_id)
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [agentId, kind, currency, amount, relatedUserId, topUpId],
   );
 }
 
-module.exports = { creditAgentCommission };
+/**
+ * Pays the customer's referring agent its share of a top-up: a % of the
+ * amount the wallet received, never more than the fee the customer paid.
+ * Runs inside the top-up's transaction. Returns { agent, amount } or null
+ * when there is no active referring agent (or nothing to pay).
+ */
+async function creditTopUpCommission(client, topUp, { percent, fee }) {
+  if (!(percent > 0) || !(fee > 0)) return null;
+  const agent = (
+    await client.query(
+      `SELECT a.* FROM users u JOIN agents a ON a.id = u.referred_by_agent_id
+        WHERE u.id = $1 AND a.status = 'ACTIVE'`,
+      [topUp.user_id],
+    )
+  ).rows[0];
+  if (!agent || agent.user_id === topUp.user_id) return null;
+  const paid = await client.query('SELECT 1 FROM agent_commissions WHERE topup_id = $1 LIMIT 1', [topUp.id]);
+  if (paid.rows.length) return null;
+  const amount = Math.min(
+    Math.round(Number(topUp.amount) * percent) / 100,
+    Number(fee),
+  );
+  if (!(amount > 0)) return null;
+  const parent = agent.parent_agent_id
+    ? (await client.query('SELECT * FROM agents WHERE id = $1', [agent.parent_agent_id])).rows[0]
+    : null;
+  const overrideRate = parent ? Number(agent.override_rate) : 0;
+  const own = Math.round(amount * (1 - overrideRate) * 100) / 100;
+  await creditOne(client, agent.id, 'topup', topUp.currency, own, topUp.user_id, topUp.id);
+  if (parent && amount - own > 0) {
+    await creditOne(client, parent.id, 'override', topUp.currency, Number((amount - own).toFixed(2)), agent.user_id, topUp.id);
+  }
+  return { agent, amount, own };
+}
+
+module.exports = { creditAgentCommission, creditTopUpCommission };

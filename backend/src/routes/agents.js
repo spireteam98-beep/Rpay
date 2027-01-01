@@ -288,6 +288,19 @@ router.post('/', async (req, res, next) => {
       ],
     );
     await client.query('COMMIT');
+    // Tell the admin right away so they can approve from the app.
+    pool
+      .query("SELECT id FROM users WHERE role = 'admin'")
+      .then((admins) =>
+        admins.rows.forEach((a) =>
+          notify.notifyUser(a.id, {
+            title: 'New agent application',
+            body: `${businessName} applied to become an agent. Approve it in Admin → Partners.`,
+            kind: 'admin',
+          }),
+        ),
+      )
+      .catch(() => {});
     res.status(201).json({
       agent: inserted.rows[0],
       routedTo: sponsor
@@ -451,6 +464,105 @@ router.post('/applications/:id/reject', async (req, res, next) => {
       return res.status(404).json({ error: 'No matching pending application found' });
     }
     res.json({ agent: rows.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /agents/dashboard — the agent's own numbers: how many customers and
+ * merchants joined with their code, what those customers topped up, sent
+ * and spent on Fareenn, and the commission earned (all in USD).
+ */
+router.get('/dashboard', async (req, res, next) => {
+  try {
+    const agent = await requireOwnAgent(pool, req.userId);
+    if (!agent) return res.status(404).json({ error: 'You are not registered as an agent' });
+    const rate = Number(config.kesPerUsd) || 129;
+    const usd = (col) => `CASE WHEN currency = 'KES' THEN ${col} / ${rate} ELSE ${col} END`;
+    const [counts, topups, sent, spent, commissions, customers] = await Promise.all([
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM users WHERE referred_by_agent_id = $1) AS customers,
+           (SELECT COUNT(*)::int FROM users WHERE referred_by_agent_id = $1
+              AND created_at > now() - interval '30 days') AS customers_30d,
+           (SELECT COUNT(*)::int FROM merchants m
+              LEFT JOIN users o ON o.id = m.owner_id
+             WHERE m.referred_by_agent_id = $1 OR o.referred_by_agent_id = $1) AS merchants`,
+        [agent.id],
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(${usd('t.amount')}), 0)::float AS usd, COUNT(*)::int AS count
+           FROM payment_topups t JOIN users u ON u.id = t.user_id
+          WHERE u.referred_by_agent_id = $1 AND t.status = 'SUCCEEDED'`,
+        [agent.id],
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(usd), 0)::float AS usd, COUNT(*)::int AS count FROM (
+           SELECT ${usd('p.amount')} AS usd FROM p2p_transfers p JOIN users u ON u.id = p.sender_user_id
+            WHERE u.referred_by_agent_id = $1 AND p.status = 'COMPLETED'
+           UNION ALL
+           SELECT COALESCE(m.source_amount / CASE WHEN m.source_currency = 'KES' THEN ${rate} ELSE 1 END,
+                           m.amount_kes / ${rate}) AS usd
+             FROM mobile_money_movements m JOIN users u ON u.id = m.user_id
+            WHERE u.referred_by_agent_id = $1 AND m.type = 'WITHDRAWAL'
+              AND m.status NOT IN ('CANCELLED','FAILED','REJECTED')
+         ) s`,
+        [agent.id],
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(${usd('p.amount')}), 0)::float AS usd, COUNT(*)::int AS count
+           FROM merchant_payments p JOIN users u ON u.id = p.payer_id
+          WHERE u.referred_by_agent_id = $1 AND p.status = 'COMPLETED'`,
+        [agent.id],
+      ),
+      pool.query(
+        `SELECT kind, COALESCE(SUM(${usd('amount')}), 0)::float AS usd,
+                COALESCE(SUM(${usd('amount')}) FILTER (WHERE created_at > now() - interval '30 days'), 0)::float AS usd_30d
+           FROM agent_commissions WHERE agent_id = $1 GROUP BY kind`,
+        [agent.id],
+      ),
+      pool.query(
+        `SELECT u.full_name, u.wallet_number, u.created_at,
+                COALESCE((SELECT SUM(${usd('t.amount')}) FROM payment_topups t
+                           WHERE t.user_id = u.id AND t.status = 'SUCCEEDED'), 0)::float AS topped_up_usd
+           FROM users u WHERE u.referred_by_agent_id = $1
+          ORDER BY u.created_at DESC LIMIT 20`,
+        [agent.id],
+      ),
+    ]);
+    const byKind = Object.fromEntries(commissions.rows.map((r) => [r.kind, r]));
+    const total = commissions.rows.reduce((s, r) => s + r.usd, 0);
+    const total30 = commissions.rows.reduce((s, r) => s + r.usd_30d, 0);
+    const round = (v) => Number(Number(v || 0).toFixed(2));
+    res.json({
+      agentCode: agent.agent_code,
+      status: agent.status,
+      commissionPercent: config.agentTopUpCommissionPercent,
+      customers: counts.rows[0].customers,
+      customersLast30Days: counts.rows[0].customers_30d,
+      merchants: counts.rows[0].merchants,
+      toppedUpUsd: round(topups.rows[0].usd),
+      topUps: topups.rows[0].count,
+      sentUsd: round(sent.rows[0].usd),
+      sends: sent.rows[0].count,
+      spentUsd: round(spent.rows[0].usd),
+      payments: spent.rows[0].count,
+      commission: {
+        balanceUsd: round(agent.commission_balance),
+        totalUsd: round(total),
+        last30DaysUsd: round(total30),
+        topUpUsd: round(byKind.topup?.usd),
+        onboardingUsd: round(byKind.onboarding?.usd),
+        otherUsd: round(total - (byKind.topup?.usd || 0) - (byKind.onboarding?.usd || 0)),
+      },
+      recentCustomers: customers.rows.map((c) => ({
+        name: c.full_name,
+        walletId: c.wallet_number,
+        joinedAt: c.created_at,
+        toppedUpUsd: round(c.topped_up_usd),
+      })),
+    });
   } catch (err) {
     next(err);
   }

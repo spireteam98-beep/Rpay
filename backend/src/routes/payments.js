@@ -6,6 +6,8 @@ const config = require('../config');
 const ledger = require('../services/ledger');
 const notify = require('../services/notify');
 const { topUpFee } = require('../services/pricing');
+const { creditTopUpCommission } = require('../services/commission');
+const compliance = require('../services/compliance');
 
 const router = express.Router();
 
@@ -294,12 +296,23 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
   const usd = amountUsd(Number(topUp.amount), topUp.currency);
   const totalUsd = amountUsd(chargedAmount(topUp), topUp.currency);
   const feeUsd = Number((totalUsd - usd).toFixed(2));
+  // The referring agent's share comes out of the fee (1.5% of 5%).
+  const commission = await creditTopUpCommission(client, topUp, {
+    percent: config.agentTopUpCommissionPercent,
+    fee: Number(topUp.fee || 0),
+  });
+  const commissionUsd = commission
+    ? Math.min(feeUsd, Number(compliance.toUsd(commission.amount, topUp.currency).toFixed(2)))
+    : 0;
   const entries = [
     { accountName: `${GATEWAY_RAIL[topUp.gateway]} settlement`, direction: 'debit', amountUsd: totalUsd, memo: topUp.provider_ref || topUp.id },
     { accountName: `Customer ${topUp.currency} wallet`, direction: 'credit', amountUsd: usd, memo: `${topUp.amount} ${topUp.currency} credited` },
   ];
-  if (feeUsd > 0) {
-    entries.push({ accountName: 'Top-up fee revenue', direction: 'credit', amountUsd: feeUsd, memo: `${topUp.fee} ${topUp.currency} fee` });
+  if (feeUsd - commissionUsd > 0) {
+    entries.push({ accountName: 'Top-up fee revenue', direction: 'credit', amountUsd: Number((feeUsd - commissionUsd).toFixed(2)), memo: `${topUp.fee} ${topUp.currency} fee` });
+  }
+  if (commissionUsd > 0) {
+    entries.push({ accountName: 'Agent commission', direction: 'credit', amountUsd: commissionUsd, memo: `Top-up commission ${commission.amount} ${topUp.currency}` });
   }
   await ledger.postWithClient(
     client,
@@ -308,7 +321,19 @@ async function creditTopUpWithClient(client, topUpId, providerStatus, extraMetad
     entries,
   );
 
-  return { topUp: credited, credited: true, alreadyCredited: false };
+  return { topUp: credited, credited: true, alreadyCredited: false, commission };
+}
+
+/** After the top-up is committed: tell the agent what they earned. */
+function notifyAgentCommission(result) {
+  const c = result?.commission;
+  if (!c) return;
+  const t = result.topUp;
+  notify.notifyUser(c.agent.user_id, {
+    title: 'Commission earned',
+    body: `You earned ${t.currency} ${c.own.toFixed(2)} from a customer's ${t.currency} ${Number(t.amount).toFixed(2)} top-up.`,
+    kind: 'agent',
+  });
 }
 
 async function creditTopUp(topUpId, providerStatus, extraMetadata = {}) {
@@ -317,6 +342,7 @@ async function creditTopUp(topUpId, providerStatus, extraMetadata = {}) {
     await client.query('BEGIN');
     const result = await creditTopUpWithClient(client, topUpId, providerStatus, extraMetadata);
     await client.query('COMMIT');
+    notifyAgentCommission(result);
     return result;
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}
@@ -400,6 +426,7 @@ router.post('/topups', async (req, res, next) => {
       );
       const credited = await creditTopUpWithClient(client, topUp.id, 'sandbox_success', { sandbox: true });
       await client.query('COMMIT');
+      notifyAgentCommission(credited);
       return res.status(201).json({
         topUp: publicTopUp(credited.topUp),
         amountUsd: amountUsd(amount, currency),
@@ -410,6 +437,7 @@ router.post('/topups', async (req, res, next) => {
     }
 
     let responsePayload = {};
+    let waafiCredit = null;
     if (gateway === 'STRIPE') {
       if (!config.stripeSecretKey) throw new Error('STRIPE_SECRET_KEY is not configured');
       // PaymentIntent (not Checkout Session) so the app can collect card details
@@ -525,6 +553,7 @@ router.post('/topups', async (req, res, next) => {
         { waafi },
       );
       topUp = credited.topUp;
+      waafiCredit = credited;
       responsePayload = {
         providerRef: referenceId,
         waafi,
@@ -533,6 +562,7 @@ router.post('/topups', async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+    notifyAgentCommission(waafiCredit);
     res.status(201).json({
       topUp: publicTopUp(topUp),
       amountUsd: amountUsd(amount, currency),

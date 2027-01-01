@@ -64,6 +64,12 @@ const config = {
   // Fee added on top of every gateway top-up (card, M-Pesa, Waafi), as a
   // percentage of the amount the wallet receives: top up $100, pay $105.
   topUpFeePercent: Math.max(0, Number(process.env.TOPUP_FEE_PERCENT ?? '5') || 0),
+  // The customer's referring agent earns this % of every top-up amount,
+  // paid out of the top-up fee above (5% fee → 1.5% agent, 3.5% Fareenn).
+  agentTopUpCommissionPercent: Math.max(
+    0,
+    Number(process.env.AGENT_TOPUP_COMMISSION_PERCENT ?? '1.5') || 0,
+  ),
   // Test phase: agent applications skip the email/phone/KYC gate so testers
   // can apply freely. Set REQUIRE_VERIFIED_AGENT_APPLY=true once ready to
   // enforce it again for real applicants — see routes/agents.js POST /.

@@ -582,7 +582,13 @@ router.post('/agents/:id/approve', async (req, res, next) => {
       [req.userId, canProvideKes ?? null, canProvideUsd ?? null, req.params.id],
     );
     if (rows.rows.length === 0) return res.status(404).json({ error: 'Agent not found' });
-    res.json({ agent: rows.rows[0] });
+    const approved = rows.rows[0];
+    notify.notifyUser(approved.user_id, {
+      title: "You're a Fareenn agent",
+      body: `${approved.business_name} is approved. Your agent code is ${approved.agent_code}: share it so customers join with you and you earn commission on their top-ups.`,
+      kind: 'agent',
+    });
+    res.json({ agent: approved });
   } catch (err) {
     next(err);
   }

@@ -2515,6 +2515,35 @@ class ApiService {
     body: {'reason': reason, 'issues': issues},
   );
 
+  /// "Skip for now" on the agent-code prompt; asked again after a day.
+  static Future<void> skipAgentPrompt() async {
+    try {
+      await http
+          .post(
+            Uri.parse('$baseUrl/auth/agent-code/skip'),
+            headers: _headers(authed: true),
+          )
+          .timeout(_timeout);
+    } catch (_) {
+      // Not important enough to bother the user about.
+    }
+  }
+
+  /// The signed-in agent's own numbers (customers, merchants, volumes,
+  /// commission). Null when not an agent or offline.
+  static Future<Map<String, dynamic>?> agentDashboard() async {
+    if (!hasSession) return null;
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl/agents/dashboard'), headers: _headers(authed: true))
+          .timeout(_timeout);
+      if (res.statusCode != 200) return null;
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Links the signed-in customer to the Agent / Trustee Agent who
   /// onboarded them. Returns the agent's business name.
   static Future<String> linkAgent(String agentCode) async {

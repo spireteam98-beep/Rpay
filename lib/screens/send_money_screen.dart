@@ -13,6 +13,7 @@ import '../widgets/pin_verification_sheet.dart';
 import '../widgets/receipt_dialog.dart';
 import '../widgets/receipt_ticket.dart';
 import '../widgets/touch_scale.dart';
+import '../widgets/agent_code_prompt.dart';
 
 /// Where the money goes.
 enum SendChannel { fareenn, waafi, mpesa }
@@ -924,6 +925,8 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
 
   Future<void> _review(KashAppState s) async {
     if (!_ready(s)) return;
+    await maybeAskAgentCode(context);
+    if (!mounted) return;
     final gets = _recipientGets(s);
     final ok = await showModalBottomSheet<bool>(
       context: context,
