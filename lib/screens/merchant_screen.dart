@@ -1,14 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import '../constants/features.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import '../constants/brand.dart';
 import '../services/api_service.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../widgets/polish.dart';
-import '../widgets/touch_scale.dart';
 import 'card_charge_screen.dart';
+import '../services/fareenn_links.dart';
+import '../widgets/receive_qr_card.dart';
 
 /// The shareable, scannable URL for a till — encoded into the QR code and
 /// shown as a copyable link. Any phone's camera app can open this directly
@@ -224,131 +223,28 @@ class _MerchantScreenState extends State<MerchantScreen> {
                 ),
           ),
         ],
-        const SizedBox(height: 24),
-        Center(
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black26,
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            child: QrImageView(
-              data: paymentLink(till),
-              size: 220,
-              backgroundColor: Colors.white,
-            ),
+        if (isActive) ...[
+          const SizedBox(height: 24),
+          // Customers scan this or type the Merchant ID on Pay.
+          ReceiveQrCard(
+            name: name,
+            idLabel: 'Merchant ID',
+            idValue: shownId,
+            link: merchantPayLink(shownId),
+            shareText:
+                'Pay $name on Fareenn: Merchant ID $shownId.\n${merchantPayLink(shownId)}',
           ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'Merchant ID',
-          style: TextStyle(
-            color: BybitPalette.muted,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TouchScale(
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: shownId));
-            BybitToast.show(context, 'Merchant ID copied');
-          },
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: BybitPalette.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF2C2C2E)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    shownId,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
+          if (merchantId.isNotEmpty && till.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Center(
+                child: Text(
+                  'Older stickers with till $till still work.',
+                  style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5),
                 ),
-                if (merchantId.isNotEmpty && till.isNotEmpty) ...[
-                  Text(
-                    'Till $till',
-                    style: const TextStyle(
-                      color: BybitPalette.muted,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                const Icon(
-                  Icons.copy_rounded,
-                  color: BybitPalette.accent,
-                  size: 20,
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Payment link',
-          style: TextStyle(
-            color: BybitPalette.muted,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TouchScale(
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: paymentLink(till)));
-            BybitToast.show(context, 'Payment link copied');
-          },
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: BybitPalette.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF2C2C2E)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    paymentLink(till),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.copy_rounded,
-                  color: BybitPalette.accent,
-                  size: 20,
-                ),
-              ],
-            ),
-          ),
-        ),
+        ],
         const SizedBox(height: 28),
         const Text(
           'Recent payments',

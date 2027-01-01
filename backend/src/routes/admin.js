@@ -583,9 +583,12 @@ router.post('/agents/:id/approve', async (req, res, next) => {
     );
     if (rows.rows.length === 0) return res.status(404).json({ error: 'Agent not found' });
     const approved = rows.rows[0];
+    const owner = (
+      await pool.query('SELECT wallet_number FROM users WHERE id = $1', [approved.user_id])
+    ).rows[0];
     notify.notifyUser(approved.user_id, {
       title: "You're a Fareenn agent",
-      body: `${approved.business_name} is approved. Your agent code is ${approved.agent_code}: share it so customers join with you and you earn commission on their top-ups.`,
+      body: `${approved.business_name} is approved. Your agent code is ${approved.agent_code}: share it so customers join with you and you earn commission on their top-ups. Get paid with your Wallet ID ${owner?.wallet_number || ''} and QR code in the Agent screen.`,
       kind: 'agent',
     });
     res.json({ agent: approved });
@@ -890,6 +893,14 @@ router.post('/merchants/:id/approve', async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+    const m = rows.rows[0];
+    if (m && m.status === 'ACTIVE') {
+      notify.notifyUser(m.owner_id, {
+        title: 'Your business is approved',
+        body: `${m.name} can now receive payments. Your Merchant ID is ${m.merchant_number || m.till_number}: customers scan your QR code or enter it on Pay.`,
+        kind: 'merchant',
+      });
+    }
     res.json({ merchant: rows.rows[0] });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {/* ignore */}

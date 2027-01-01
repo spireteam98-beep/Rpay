@@ -7,6 +7,7 @@ const { getPrices } = require('../services/prices');
 const exchange = require('../services/exchange');
 const config = require('../config');
 const payouts = require('../services/payouts');
+const activity = require('../services/activity');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -15,6 +16,16 @@ const TIER_LIMITS = {
   1: { perTxUsd: 500, label: 'Tier 1' },
   2: { perTxUsd: 10000, label: 'Full KYC' },
 };
+
+/** GET /wallet/activity — the customer's own transactions, newest first. */
+router.get('/activity', async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    res.json(await activity.listActivity(pool, req.userId, limit));
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/hybrid', async (req, res, next) => {
   try {

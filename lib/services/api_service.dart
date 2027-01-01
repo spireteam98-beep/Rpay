@@ -2515,6 +2515,23 @@ class ApiService {
     body: {'reason': reason, 'issues': issues},
   );
 
+  /// The customer's own transactions, newest first (GET /wallet/activity).
+  static Future<List<dynamic>?> activity({int limit = 100}) async {
+    if (!hasSession) return null;
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/wallet/activity?limit=$limit'),
+            headers: _headers(authed: true),
+          )
+          .timeout(_timeout);
+      if (res.statusCode != 200) return null;
+      return jsonDecode(res.body) as List<dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// "Skip for now" on the agent-code prompt; asked again after a day.
   static Future<void> skipAgentPrompt() async {
     try {

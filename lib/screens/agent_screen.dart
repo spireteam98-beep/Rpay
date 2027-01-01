@@ -16,6 +16,8 @@ import 'agent_network_screen.dart';
 import 'agent_p2p_queue_screen.dart';
 import 'agent_usd_topup_queue_screen.dart';
 import '../widgets/agent_stats_panel.dart';
+import '../services/fareenn_links.dart';
+import '../widgets/receive_qr_card.dart';
 
 /// Agent hub: onboard as an agent, share a referral code that onboards new
 /// customers, and assist walk-in customers with cash deposits/withdrawals —
@@ -506,6 +508,23 @@ class _AgentScreenState extends State<AgentScreen> {
           ),
         ],
         if (isActive) ...[
+          const SizedBox(height: 20),
+          // Get paid: the agent's own Wallet ID and QR.
+          Builder(
+            builder: (context) {
+              final st = context.watch<KashAppState>();
+              final id = st.walletNumber;
+              if (id == null || id.isEmpty) return const SizedBox.shrink();
+              return ReceiveQrCard(
+                name: agent['business_name'] as String? ?? st.profileName,
+                idLabel: 'Wallet ID',
+                idValue: id,
+                link: personPayLink(id),
+                shareText:
+                    'Pay ${agent['business_name'] ?? st.profileName} on Fareenn: Wallet ID $id.\n${personPayLink(id)}',
+              );
+            },
+          ),
           const SizedBox(height: 20),
           const AgentStatsPanel(),
         ],

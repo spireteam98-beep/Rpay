@@ -16,6 +16,7 @@ import 'p2p_buy_screen.dart';
 import 'profile_screen.dart';
 import '../constants/features.dart';
 import 'swap_screen.dart';
+import '../widgets/invite_friends.dart';
 
 class HomeDashboardScreen extends StatelessWidget {
   const HomeDashboardScreen({super.key});
@@ -97,72 +98,79 @@ class HomeDashboardScreen extends StatelessWidget {
           ),
         // HIDDEN FOR NOW (placeholder, no action yet) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
         if (cryptoFeaturesEnabled) ...[
-        const SizedBox(width: 10),
-        Expanded(
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF242426),
-              borderRadius: BorderRadius.circular(100),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF242426),
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.search_rounded,
+                    color: Color(0xFF6E6E73),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      cryptoFeaturesEnabled ? 'HYPE/USDT' : 'Search Fareenn',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF6E6E73),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                const Icon(Icons.search_rounded, color: Color(0xFF6E6E73), size: 18),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    cryptoFeaturesEnabled ? 'HYPE/USDT' : 'Search Fareenn',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF6E6E73),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+          ),
+          const SizedBox(width: 12),
+          const Icon(
+            Icons.qr_code_scanner_rounded,
+            color: Colors.white,
+            size: 25,
+          ),
+          const SizedBox(width: 14),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Icon(
+                Icons.notifications_none_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+              Positioned(
+                right: -7,
+                top: -6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF3767),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: const Text(
+                    '99+',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
+                      height: 1,
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        const Icon(
-          Icons.qr_code_scanner_rounded,
-          color: Colors.white,
-          size: 25,
-        ),
-        const SizedBox(width: 14),
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            const Icon(
-              Icons.notifications_none_rounded,
-              color: Colors.white,
-              size: 26,
-            ),
-            Positioned(
-              right: -7,
-              top: -6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF3767),
-                  borderRadius: BorderRadius.circular(100),
-                ),
-                child: const Text(
-                  '99+',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                  ),
-                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ],
       ],
     );
@@ -308,15 +316,15 @@ class HomeDashboardScreen extends StatelessWidget {
         _DashAction(Icons.sync_rounded, 'Convert', const SwapScreen()),
       // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
       if (cryptoFeaturesEnabled)
-      _DashAction(
-        Icons.handshake_outlined,
-        'P2P Trading',
-        const P2pBuyScreen(),
-      ),
-      _DashAction(
+        _DashAction(
+          Icons.handshake_outlined,
+          'P2P Trading',
+          const P2pBuyScreen(),
+        ),
+      _DashAction.run(
         Icons.group_add_outlined,
         'Invite Friends',
-        const ProfileScreen(),
+        inviteFriends,
       ),
       _DashAction(Icons.support_agent_rounded, 'Agent', const AgentScreen()),
       if (isAdmin)
@@ -340,7 +348,11 @@ class HomeDashboardScreen extends StatelessWidget {
       itemBuilder: (context, index) {
         final action = actions[index];
         return TouchScale(
-          onTap: () => Navigator.of(context).push(kashRoute(action.screen)),
+          onTap:
+              () =>
+                  action.action != null
+                      ? action.action!(context)
+                      : Navigator.of(context).push(kashRoute(action.screen!)),
           child: Column(
             children: [
               Container(
@@ -602,9 +614,11 @@ class HomeDashboardScreen extends StatelessWidget {
 class _DashAction {
   final IconData icon;
   final String label;
-  final Widget screen;
+  final Widget? screen;
+  final void Function(BuildContext context)? action;
 
-  const _DashAction(this.icon, this.label, this.screen);
+  const _DashAction(this.icon, this.label, this.screen) : action = null;
+  const _DashAction.run(this.icon, this.label, this.action) : screen = null;
 }
 
 class _TopTab extends StatelessWidget {

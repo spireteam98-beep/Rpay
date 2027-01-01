@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../models/aml_case.dart';
+import '../models/activity_item.dart';
 import '../models/kash_account.dart';
 import '../models/ledger_entry.dart';
 import '../services/api_service.dart';
@@ -121,6 +122,7 @@ class KashAppState extends ChangeNotifier {
     final bankFuture = ApiService.bankAccount();
     final ledgerFuture = ApiService.ledgerTransactions();
     final frequentRecipientsFuture = ApiService.frequentRecipients();
+    final activityFuture = ApiService.activity();
 
     // Publish the wallet balance as soon as it arrives. Bank-account and
     // ledger endpoints must never hold the dashboard header at its old value.
@@ -136,11 +138,23 @@ class KashAppState extends ChangeNotifier {
       bankFuture,
       ledgerFuture,
       frequentRecipientsFuture,
+      activityFuture,
     ]);
     final me = results[0] as Map<String, dynamic>?;
     final bank = results[1] as Map<String, dynamic>?;
     final backendLedger = results[2] as List<dynamic>?;
     final frequentRecipients = results[3] as List<Map<String, dynamic>>?;
+    final activity = results[4] as List<dynamic>?;
+    if (activity != null) {
+      _activity
+        ..clear()
+        ..addAll(
+          activity.whereType<Map>().map(
+            (j) => ActivityItem.fromJson(Map<String, dynamic>.from(j)),
+          ),
+        );
+      _activityLoaded = true;
+    }
     if (frequentRecipients != null) {
       _frequentRecipients
         ..clear()
@@ -159,6 +173,8 @@ class KashAppState extends ChangeNotifier {
       _hasAgent = me['has_agent'] == true;
       _agentName = me['agent_name'] as String?;
       _myAgentStatus = me['my_agent_status'] as String?;
+      _myAgentCode = me['my_agent_code'] as String?;
+      _agentCode = me['agent_code'] as String?;
       _agentPromptSkippedAt = DateTime.tryParse(
         me['agent_prompt_skipped_at']?.toString() ?? '',
       );
@@ -302,6 +318,12 @@ class KashAppState extends ChangeNotifier {
     _persist();
     notifyListeners();
   }
+  /// The customer's real transactions (newest first), from /wallet/activity.
+  final List<ActivityItem> _activity = [];
+  bool _activityLoaded = false;
+  List<ActivityItem> get activity => List.unmodifiable(_activity);
+  bool get activityLoaded => _activityLoaded;
+
   List<LedgerTransaction> get ledgerTransactions =>
       List.unmodifiable(_ledgerTransactions);
   List<LedgerEntry> get ledgerEntries => List.unmodifiable(
@@ -329,6 +351,13 @@ class KashAppState extends ChangeNotifier {
   String? get agentName => _agentName;
   String? get myAgentStatus => _myAgentStatus;
   bool get isActiveAgent => _myAgentStatus == 'ACTIVE';
+  String? _myAgentCode; // this user's own agent code, if they are an agent
+  String? _agentCode; // the code of the agent who brought this user in
+
+  /// The code an invite carries: your own if you're an active agent,
+  /// otherwise your agent's, so the people you invite join the same agent.
+  String? get inviteAgentCode =>
+      isActiveAgent ? _myAgentCode : (_hasAgent ? _agentCode : null);
 
   /// Ask for the referring agent's code: not linked yet, not an agent
   /// themselves, and not skipped in the last 24 hours.

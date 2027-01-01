@@ -7,6 +7,8 @@ import '../state/kash_app_state.dart';
 import '../widgets/bybit_wallet_ui.dart';
 import '../constants/features.dart';
 import '../widgets/touch_scale.dart';
+import '../services/fareenn_links.dart';
+import '../widgets/receive_qr_card.dart';
 
 /// Real custody deposit address + QR code — the counterpart to Buy/Cash-in.
 /// Fareenn currently derives one ETH address per user (Sepolia testnet),
@@ -28,21 +30,29 @@ class ReceiveScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Your Wallet ID',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.6,
+              if ((appState.walletNumber ?? '').isNotEmpty)
+                ReceiveQrCard(
+                  name: appState.profileName,
+                  idLabel: 'Wallet ID',
+                  idValue: appState.walletNumber!,
+                  link: personPayLink(appState.walletNumber!),
+                  shareText:
+                      'Send me money on Fareenn. My Wallet ID is ${appState.walletNumber}.\n${personPayLink(appState.walletNumber!)}',
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 60),
+                  child: Center(
+                    child: CircularProgressIndicator(color: BybitPalette.accent),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               const Text(
-                'Share this so other Fareenn users can send you money instantly — no address needed.',
-                style: TextStyle(color: BybitPalette.muted2, fontSize: 14),
+                'Fareenn users scan this code or enter your Wallet ID to pay you instantly. They can also use your phone number or email.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: BybitPalette.muted, fontSize: 13, height: 1.4),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _walletIdCard(context, appState.walletId, appState.walletIdType),
               // HIDDEN FOR NOW (crypto/markets) - to bring back, build with --dart-define=CRYPTO_FEATURES=true
               if (cryptoFeaturesEnabled) ...[
@@ -116,9 +126,9 @@ class ReceiveScreen extends StatelessWidget {
       _ => Icons.phone_iphone_rounded,
     };
     final label = switch (walletIdType) {
-      'email' => 'Wallet ID (email)',
-      'username' => 'Wallet ID (username)',
-      _ => 'Wallet ID (phone)',
+      'email' => 'Also pay me by email',
+      'username' => 'Also pay me by username',
+      _ => 'Also pay me by phone',
     };
     final displayValue = walletIdType == 'username' ? '@$walletId' : walletId;
     return TouchScale(
@@ -126,7 +136,7 @@ class ReceiveScreen extends StatelessWidget {
         Clipboard.setData(ClipboardData(text: walletId));
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Wallet ID copied'),
+            content: Text('Copied'),
             backgroundColor: BybitPalette.surface2,
           ),
         );

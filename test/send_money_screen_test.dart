@@ -91,30 +91,29 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is BybitPrimaryButton && w.enabled), findsNothing);
   });
 
-  testWidgets('M-Pesa from USD converts to KES at the rate', (tester) async {
+  testWidgets('M-Pesa sends from KES automatically, USD is locked', (tester) async {
     await _open(tester);
     await tester.tap(find.text('M-Pesa'));
     await tester.pump();
     expect(find.text('+254'), findsOneWidget);
+    expect(find.text('M-Pesa sends from your KES wallet.'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '0812345678');
     await tester.pump();
     expect(find.text('Kenyan mobile numbers start with 7 or 1'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '0712345678');
     await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '712 345 678');
-    await tester.enterText(find.byType(TextField).last, '10');
-    await tester.pump();
-    expect(find.text('KES 1,290.00'), findsOneWidget);
-    expect(find.text('1 USD = 129 KES'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is BybitPrimaryButton && w.enabled), findsOneWidget);
 
-    // Sending from KES: no conversion.
-    await tester.tap(find.text('KES'));
+    // Tapping USD does nothing while M-Pesa is chosen.
+    await tester.tap(find.text('USD'));
     await tester.pump();
     await tester.enterText(find.byType(TextField).last, '500');
     await tester.pump();
-    expect(find.text('KES 500.00'), findsOneWidget);
-    expect(find.text('1 USD = 129 KES'), findsNothing);
+    expect(find.text('KES 500.00'), findsOneWidget); // recipient gets
+    expect(find.text('Available balance'), findsOneWidget);
+    expect(find.text('KES 2,000.00'), findsNWidgets(2)); // tile + available
+    expect(find.textContaining('1 USD ='), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is BybitPrimaryButton && w.enabled), findsOneWidget);
   });
 
   testWidgets('Fareenn needs a found recipient before continuing', (tester) async {

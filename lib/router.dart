@@ -11,6 +11,7 @@ import 'screens/pay_merchant_screen.dart';
 import 'services/auth_service.dart';
 import 'services/telegram_service.dart';
 import 'widgets/kash_widgets.dart' show kashRoute;
+import 'screens/quick_send_screen.dart';
 
 /// Custom transition for GoRouter to match the original kashRoute slide/fade
 CustomTransitionPage<T> buildKashTransition<T>({
@@ -88,6 +89,14 @@ final appRouter = GoRouter(
       return '/email_verify?email=${Uri.encodeComponent(email)}';
     }
                           
+    // A person's pay link (?to=<Wallet ID>) opens Send with them filled in.
+    if (state.uri.queryParameters.containsKey('to') && signedIn) {
+      final to = state.uri.queryParameters['to'];
+      if (to != null && to.isNotEmpty && state.matchedLocation != '/send') {
+        return '/send?to=${Uri.encodeComponent(to)}';
+      }
+    }
+
     // Handle deep links like ?pay=<till>
     if (state.uri.queryParameters.containsKey('pay') && signedIn) {
       final till = state.uri.queryParameters['pay'];
@@ -176,6 +185,17 @@ final appRouter = GoRouter(
         state: state,
         child: const MainNavigation(),
       ),
+    ),
+    GoRoute(
+      path: '/send',
+      pageBuilder: (context, state) {
+        final to = state.uri.queryParameters['to'] ?? '';
+        return buildKashTransition(
+          context: context,
+          state: state,
+          child: QuickSendScreen(recipient: to),
+        );
+      },
     ),
     GoRoute(
       path: '/pay',

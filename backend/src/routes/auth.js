@@ -1022,7 +1022,9 @@ router.get('/me', requireAuth, async (req, res, next) => {
               (password_hash IS NOT NULL) AS has_password,
               (referred_by_agent_id IS NOT NULL) AS has_agent,
               (SELECT business_name FROM agents WHERE id = users.referred_by_agent_id) AS agent_name,
+              (SELECT agent_code FROM agents WHERE id = users.referred_by_agent_id) AS agent_code,
               (SELECT status FROM agents WHERE user_id = users.id) AS my_agent_status,
+              (SELECT agent_code FROM agents WHERE user_id = users.id) AS my_agent_code,
               agent_prompt_skipped_at
          FROM users WHERE id = $1`,
       [req.userId],

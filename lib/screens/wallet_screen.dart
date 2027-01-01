@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -19,7 +17,6 @@ import 'account_detail_screen.dart';
 import 'bill_pay_screen.dart';
 import 'cash_in_screen.dart';
 import 'kyc_limits_screen.dart';
-import 'ledger_screen.dart';
 import 'profile_screen.dart';
 import 'receive_screen.dart';
 import 'send_money_screen.dart';
@@ -38,8 +35,10 @@ import '../widgets/account_move_sheet.dart';
 import '../services/api_service.dart';
 import '../services/realtime_service.dart';
 import '../services/push_service.dart';
-import '../constants/brand.dart';
 import '../widgets/home_agent_card.dart';
+import '../widgets/activity_tile.dart';
+import 'activity_screen.dart';
+import '../widgets/invite_friends.dart';
 
 /// Wallet home — red brand header with a dotted texture, then a charcoal
 /// sheet that rises over it holding quick actions, a promo card,
@@ -78,7 +77,11 @@ class _WalletScreenState extends State<WalletScreen> {
 
   /// Pop-up the moment a notification arrives; tap View for the full message.
   void _showBanner(Map<String, dynamic> n) {
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (!mounted) return;
+    // Money arrived, a payout was paid, etc.: refresh balance and activity
+    // without making the user pull down.
+    context.read<KashAppState>().syncFromBackend();
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -90,10 +93,23 @@ class _WalletScreenState extends State<WalletScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(n['title'] as String? ?? '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+              Text(
+                n['title'] as String? ?? '',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(n['body'] as String? ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5)),
+              Text(
+                n['body'] as String? ?? '',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: BybitPalette.muted,
+                  fontSize: 12.5,
+                ),
+              ),
             ],
           ),
           action: SnackBarAction(
@@ -122,8 +138,14 @@ class _WalletScreenState extends State<WalletScreen> {
     setState(() => _bizLoading = true);
     final list = await ApiService.myMerchants();
     List<dynamic>? sales;
-    final active = list?.cast<Map<String, dynamic>>().where((m) => m['status'] == 'ACTIVE').toList() ?? [];
-    if (active.isNotEmpty) sales = await ApiService.merchantPayments(active.first['id'] as String);
+    final active =
+        list
+            ?.cast<Map<String, dynamic>>()
+            .where((m) => m['status'] == 'ACTIVE')
+            .toList() ??
+        [];
+    if (active.isNotEmpty)
+      sales = await ApiService.merchantPayments(active.first['id'] as String);
     if (!mounted) return;
     setState(() {
       _merchants = list ?? const [];
@@ -131,6 +153,7 @@ class _WalletScreenState extends State<WalletScreen> {
       _bizLoading = false;
     });
   }
+
   final _insightKey = GlobalKey<SpendingInsightCardState>();
 
   static final NumberFormat _money = NumberFormat.currency(symbol: '\$');
@@ -158,80 +181,83 @@ class _WalletScreenState extends State<WalletScreen> {
                 return false;
               },
               child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _topBar(context, appState),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 320),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.04),
-                          end: Offset.zero,
-                        ).animate(anim),
-                        child: child,
-                      ),
-                    ),
-                    child: _view == 2
-                        ? Column(
-                            key: const ValueKey('business'),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const SizedBox(height: 6),
-                              Center(child: _viewToggle()),
-                              const SizedBox(height: 18),
-                              _businessView(context),
-                            ],
-                          )
-                        : _cardsView
-                        ? Column(
-                            key: const ValueKey('cards'),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const SizedBox(height: 6),
-                              Center(child: _viewToggle()),
-                              _kycStatusBanner(context, appState),
-                              const SizedBox(height: 14),
-                              // The user's card with Swap / Freeze /
-                              // Send / Receive below it.
-                              _myCard(context, appState),
-                              const SizedBox(height: 18),
-                              if (cardFeaturesEnabled) ...[
-                                _tapCardTile(context),
-                                const SizedBox(height: 8),
-                              ],
-                            ],
-                          )
-                        : Column(
-                            key: const ValueKey('wallet'),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Stack(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _topBar(context, appState),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 320),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder:
+                          (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0, 0.04),
+                                end: Offset.zero,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          ),
+                      child:
+                          _view == 2
+                              ? Column(
+                                key: const ValueKey('business'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _waveHeader(context, appState),
-                                  Positioned(
-                                    top: 6,
-                                    left: 0,
-                                    right: 0,
-                                    child: Center(child: _viewToggle()),
+                                  const SizedBox(height: 6),
+                                  Center(child: _viewToggle()),
+                                  const SizedBox(height: 18),
+                                  _businessView(context),
+                                ],
+                              )
+                              : _cardsView
+                              ? Column(
+                                key: const ValueKey('cards'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: 6),
+                                  Center(child: _viewToggle()),
+                                  _kycStatusBanner(context, appState),
+                                  const SizedBox(height: 14),
+                                  // The user's card with Swap / Freeze /
+                                  // Send / Receive below it.
+                                  _myCard(context, appState),
+                                  const SizedBox(height: 18),
+                                  if (cardFeaturesEnabled) ...[
+                                    _tapCardTile(context),
+                                    const SizedBox(height: 8),
+                                  ],
+                                ],
+                              )
+                              : Column(
+                                key: const ValueKey('wallet'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Stack(
+                                    children: [
+                                      _waveHeader(context, appState),
+                                      Positioned(
+                                        top: 6,
+                                        left: 0,
+                                        right: 0,
+                                        child: Center(child: _viewToggle()),
+                                      ),
+                                    ],
                                   ),
+                                  _kycStatusBanner(context, appState),
                                 ],
                               ),
-                              _kycStatusBanner(context, appState),
-                            ],
-                          ),
-                  ),
-                  if (_view != 2) _sheet(context, appState, showQuickActions: !_cardsView),
-                ],
+                    ),
+                    if (_view != 2)
+                      _sheet(context, appState, showQuickActions: !_cardsView),
+                  ],
+                ),
               ),
-            ),
             ),
           ),
         ),
@@ -274,55 +300,72 @@ class _WalletScreenState extends State<WalletScreen> {
                 // Nothing in the inbox yet: keep showing the KYC nudge.
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: Text('${k.title}: ${k.message}')));
+                  ..showSnackBar(
+                    SnackBar(content: Text('${k.title}: ${k.message}')),
+                  );
               }
               _openNotifications();
             },
             child: ListenableBuilder(
               listenable: _rt,
-              builder: (context, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(
-                  Icons.notifications_none_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
-                if (_unread > 0)
-                  Positioned(
-                    right: -8,
-                    top: -7,
-                    child: Container(
-                      constraints: const BoxConstraints(minWidth: 18),
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: BybitPalette.accent,
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: BybitPalette.surface2, width: 1.5),
+              builder:
+                  (context, _) => Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(
+                        Icons.notifications_none_rounded,
+                        color: Colors.white,
+                        size: 22,
                       ),
-                      child: Text(
-                        _unread > 99 ? '99+' : '$_unread',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, height: 1.1),
-                      ),
-                    ),
-                  )
-                else if (_kycInfo(appState).status != _KycState.approved)
-                  Positioned(
-                    right: -1,
-                    top: -1,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: BybitPalette.accent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: BybitPalette.surface2, width: 1.5),
-                      ),
-                    ),
+                      if (_unread > 0)
+                        Positioned(
+                          right: -8,
+                          top: -7,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 18),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: BybitPalette.accent,
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: BybitPalette.surface2,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              _unread > 99 ? '99+' : '$_unread',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (_kycInfo(appState).status != _KycState.approved)
+                        Positioned(
+                          right: -1,
+                          top: -1,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: BybitPalette.accent,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: BybitPalette.surface2,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
             ),
           ),
           const SizedBox(width: 10),
@@ -354,7 +397,11 @@ class _WalletScreenState extends State<WalletScreen> {
                 // Approved (KYC) users get a verified tick instead of any
                 // KYC banner or status text.
                 if (_kycInfo(appState).status == _KycState.approved)
-                  const Positioned(right: -3, bottom: -3, child: VerifiedTick(size: 17)),
+                  const Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: VerifiedTick(size: 17),
+                  ),
               ],
             ),
           ),
@@ -369,9 +416,9 @@ class _WalletScreenState extends State<WalletScreen> {
     return TouchScale(
       onTap: () {
         Clipboard.setData(ClipboardData(text: walletId));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Wallet ID $walletId copied')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Wallet ID $walletId copied')));
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -478,8 +525,7 @@ class _WalletScreenState extends State<WalletScreen> {
                       _headerCircle(
                         size: 38,
                         onTap:
-                            () =>
-                                setState(() => _hideBalance = !_hideBalance),
+                            () => setState(() => _hideBalance = !_hideBalance),
                         child: Icon(
                           _hideBalance
                               ? Icons.visibility_off_outlined
@@ -577,7 +623,7 @@ class _WalletScreenState extends State<WalletScreen> {
   void _openWalletDetails(BuildContext context, KashAppState appState) {
     final accounts = appState.visibleAccounts;
     if (accounts.isEmpty) {
-      Navigator.of(context).push(kashRoute(const LedgerScreen()));
+      Navigator.of(context).push(kashRoute(const ActivityScreen()));
       return;
     }
     Navigator.of(
@@ -639,9 +685,10 @@ class _WalletScreenState extends State<WalletScreen> {
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
             // Three segments with Cards (Android); Wallet | Business otherwise.
-            alignment: cardFeaturesEnabled
-                ? Alignment(_view - 1.0, 0)
-                : Alignment(_view == 2 ? 1 : -1, 0),
+            alignment:
+                cardFeaturesEnabled
+                    ? Alignment(_view - 1.0, 0)
+                    : Alignment(_view == 2 ? 1 : -1, 0),
             child: FractionallySizedBox(
               widthFactor: cardFeaturesEnabled ? 1 / 3 : 1 / 2,
               child: Container(
@@ -688,6 +735,8 @@ class _WalletScreenState extends State<WalletScreen> {
             _quickActions(context),
             const SizedBox(height: 24),
             const HomeAgentCard(),
+            const SizedBox(height: 10),
+            const HomeInviteTile(),
             const SizedBox(height: 34),
           ],
           if (cardFeaturesEnabled) ...[
@@ -723,7 +772,7 @@ class _WalletScreenState extends State<WalletScreen> {
             onAction:
                 () => Navigator.of(
                   context,
-                ).push(kashRoute(const LedgerScreen())),
+                ).push(kashRoute(const ActivityScreen())),
           ),
           const SizedBox(height: 16),
           _recentActivity(context, appState),
@@ -837,8 +886,8 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Widget _promoCard(BuildContext context) {
     void order() => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fareenn cards are coming soon')),
-        );
+      const SnackBar(content: Text('Fareenn cards are coming soon')),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: TouchScale(
@@ -936,7 +985,9 @@ class _WalletScreenState extends State<WalletScreen> {
       return _KycInfo(
         _KycState.approved,
         'Verified',
-        id == null || id.isEmpty ? 'Your account is fully verified' : 'Your Wallet ID is $id',
+        id == null || id.isEmpty
+            ? 'Your account is fully verified'
+            : 'Your Wallet ID is $id',
       );
     }
     if (status == 'PENDING_REVIEW') {
@@ -971,9 +1022,18 @@ class _WalletScreenState extends State<WalletScreen> {
     if (k.status == _KycState.approved) return const SizedBox.shrink();
     final (Color color, IconData icon) = switch (k.status) {
       _KycState.approved => (const Color(0xFF2BD48A), Icons.verified_rounded),
-      _KycState.review => (const Color(0xFF6CB8F2), Icons.hourglass_top_rounded),
-      _KycState.rejected => (const Color(0xFFFF5A5F), Icons.error_outline_rounded),
-      _KycState.pending => (const Color(0xFFF5B83D), Icons.pending_actions_rounded),
+      _KycState.review => (
+        const Color(0xFF6CB8F2),
+        Icons.hourglass_top_rounded,
+      ),
+      _KycState.rejected => (
+        const Color(0xFFFF5A5F),
+        Icons.error_outline_rounded,
+      ),
+      _KycState.pending => (
+        const Color(0xFFF5B83D),
+        Icons.pending_actions_rounded,
+      ),
     };
     final tappable =
         k.status == _KycState.pending || k.status == _KycState.rejected;
@@ -1005,7 +1065,10 @@ class _WalletScreenState extends State<WalletScreen> {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: color,
                         borderRadius: BorderRadius.circular(20),
@@ -1026,7 +1089,11 @@ class _WalletScreenState extends State<WalletScreen> {
                   k.message,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFC7C7CC), fontSize: 12.5, height: 1.3),
+                  style: const TextStyle(
+                    color: Color(0xFFC7C7CC),
+                    fontSize: 12.5,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
@@ -1038,7 +1105,8 @@ class _WalletScreenState extends State<WalletScreen> {
     );
     if (!tappable) return banner;
     return TouchScale(
-      onTap: () => Navigator.of(context).push(kashRoute(const KycLimitsScreen())),
+      onTap:
+          () => Navigator.of(context).push(kashRoute(const KycLimitsScreen())),
       child: banner,
     );
   }
@@ -1055,20 +1123,34 @@ class _WalletScreenState extends State<WalletScreen> {
     double bal(String k) => double.tryParse('${m[k] ?? 0}') ?? 0;
     final usd = bal('balance_usd'), kes = bal('balance_kes');
     Widget amount(String label, String value) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(_hideBalance ? '••••' : value,
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-              ),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: BybitPalette.muted,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        );
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _hideBalance ? '••••' : value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(18),
@@ -1082,24 +1164,46 @@ class _WalletScreenState extends State<WalletScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.storefront_rounded, color: BybitPalette.accentIcon, size: 20),
+              const Icon(
+                Icons.storefront_rounded,
+                color: BybitPalette.accentIcon,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               const Expanded(
-                child: Text('Business account',
-                    style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                child: Text(
+                  'Business account',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
               TouchScale(
                 onTap: () => setState(() => _hideBalance = !_hideBalance),
-                child: Icon(_hideBalance ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                    color: BybitPalette.muted, size: 19),
+                child: Icon(
+                  _hideBalance
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: BybitPalette.muted,
+                  size: 19,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Row(children: [amount('USD', '\$${fmt.format(usd)}'), amount('KES', 'KES ${fmt.format(kes)}')]),
+          Row(
+            children: [
+              amount('USD', '\$${fmt.format(usd)}'),
+              amount('KES', 'KES ${fmt.format(kes)}'),
+            ],
+          ),
           const SizedBox(height: 6),
-          const Text('Sales are paid into this account, separate from your personal wallet.',
-              style: TextStyle(color: BybitPalette.muted, fontSize: 12)),
+          const Text(
+            'Sales are paid into this account, separate from your personal wallet.',
+            style: TextStyle(color: BybitPalette.muted, fontSize: 12),
+          ),
           const SizedBox(height: 14),
           BybitPrimaryButton(
             label: 'Move to my wallet',
@@ -1111,25 +1215,42 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
-  Future<void> _moveToWallet(BuildContext context, Map<String, dynamic> m, {required double usd, required double kes}) async {
+  Future<void> _moveToWallet(
+    BuildContext context,
+    Map<String, dynamic> m, {
+    required double usd,
+    required double kes,
+  }) async {
     final picked = await showAccountMoveSheet(
       context,
       title: 'Move to my wallet',
-      subtitle: 'From ${m['name'] ?? 'your business'} to your personal wallet. Instant and free.',
+      subtitle:
+          'From ${m['name'] ?? 'your business'} to your personal wallet. Instant and free.',
       available: {'USD': usd, 'KES': kes},
       actionLabel: 'Move to wallet',
     );
     if (picked == null || !context.mounted) return;
     try {
-      await ApiService.merchantToWallet(m['id'] as String, amount: picked.amount, currency: picked.currency);
+      await ApiService.merchantToWallet(
+        m['id'] as String,
+        amount: picked.amount,
+        currency: picked.currency,
+      );
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${picked.currency} ${picked.amount.toStringAsFixed(2)} moved to your wallet'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${picked.currency} ${picked.amount.toStringAsFixed(2)} moved to your wallet',
+          ),
+        ),
+      );
       _loadBusiness();
       context.read<KashAppState>().syncFromBackend();
     } on ApiException catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (context.mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -1138,7 +1259,9 @@ class _WalletScreenState extends State<WalletScreen> {
     if (list == null || (_bizLoading && list.isEmpty)) {
       return const Padding(
         padding: EdgeInsets.only(top: 60),
-        child: Center(child: CircularProgressIndicator(color: BybitPalette.accent)),
+        child: Center(
+          child: CircularProgressIndicator(color: BybitPalette.accent),
+        ),
       );
     }
     final active = list.where((m) => m['status'] == 'ACTIVE').toList();
@@ -1149,27 +1272,32 @@ class _WalletScreenState extends State<WalletScreen> {
     }
 
     Widget panel({required Widget child, Color? border}) => Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0x14FFFFFF),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: border ?? const Color(0x1FFFFFFF)),
-          ),
-          child: child,
-        );
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0x14FFFFFF),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: border ?? const Color(0x1FFFFFFF)),
+      ),
+      child: child,
+    );
 
     if (active.isEmpty && pending.isEmpty) {
       Widget perk(IconData icon, String text) => Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
-              children: [
-                Icon(icon, color: BybitPalette.accentIcon, size: 20),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 14.5))),
-              ],
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: BybitPalette.accentIcon, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(color: Colors.white, fontSize: 14.5),
+              ),
             ),
-          );
+          ],
+        ),
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1177,20 +1305,45 @@ class _WalletScreenState extends State<WalletScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Become a business', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                const Text(
+                  'Become a business',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Text(
-                    cardFeaturesEnabled
-                        ? 'Turn your Android phone into a payment terminal and accept Fareenn payments.'
-                        : 'Accept Fareenn payments with your own business ID and QR code.',
-                    style: TextStyle(color: BybitPalette.muted, fontSize: 14, height: 1.4)),
+                  cardFeaturesEnabled
+                      ? 'Turn your Android phone into a payment terminal and accept Fareenn payments.'
+                      : 'Accept Fareenn payments with your own business ID and QR code.',
+                  style: TextStyle(
+                    color: BybitPalette.muted,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 if (cardFeaturesEnabled)
-                  perk(Icons.contactless_outlined, 'Accept Fareenn card taps with customer PIN'),
-                perk(Icons.qr_code_2_rounded, 'Get a business ID and QR code for payments'),
-                perk(Icons.receipt_long_rounded, 'Track sales and add staff tellers'),
+                  perk(
+                    Icons.contactless_outlined,
+                    'Accept Fareenn card taps with customer PIN',
+                  ),
+                perk(
+                  Icons.qr_code_2_rounded,
+                  'Get a business ID and QR code for payments',
+                ),
+                perk(
+                  Icons.receipt_long_rounded,
+                  'Track sales and add staff tellers',
+                ),
                 const SizedBox(height: 20),
-                BybitPrimaryButton(label: 'Apply for a business account', onTap: openMerchant),
+                BybitPrimaryButton(
+                  label: 'Apply for a business account',
+                  onTap: openMerchant,
+                ),
               ],
             ),
           ),
@@ -1206,17 +1359,32 @@ class _WalletScreenState extends State<WalletScreen> {
             border: const Color(0x596CB8F2),
             child: Row(
               children: [
-                const Icon(Icons.hourglass_top_rounded, color: BybitPalette.credit),
+                const Icon(
+                  Icons.hourglass_top_rounded,
+                  color: BybitPalette.credit,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m['name'] as String? ?? 'Your business',
-                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                      Text(
+                        m['name'] as String? ?? 'Your business',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      const Text('Your business application is under review. Payment features unlock once it is approved.',
-                          style: TextStyle(color: BybitPalette.muted, fontSize: 13, height: 1.35)),
+                      const Text(
+                        'Your business application is under review. Payment features unlock once it is approved.',
+                        style: TextStyle(
+                          color: BybitPalette.muted,
+                          fontSize: 13,
+                          height: 1.35,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1241,19 +1409,45 @@ class _WalletScreenState extends State<WalletScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m['name'] as String? ?? 'Business',
-                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                    Text(
+                      m['name'] as String? ?? 'Business',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text('Business ID ${m['till_number'] ?? ''}', style: const TextStyle(color: BybitPalette.muted, fontSize: 13.5)),
+                    Text(
+                      'Business ID ${m['till_number'] ?? ''}',
+                      style: const TextStyle(
+                        color: BybitPalette.muted,
+                        fontSize: 13.5,
+                      ),
+                    ),
                   ],
                 ),
               ),
               TouchScale(
                 onTap: openMerchant,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(20)),
-                  child: const Text('QR & staff', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x14FFFFFF),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'QR & staff',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1263,56 +1457,101 @@ class _WalletScreenState extends State<WalletScreen> {
         _businessAccountCard(context, m),
         const SizedBox(height: 14),
         if (cardFeaturesEnabled)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: TouchScale(
-            onTap: () async {
-              await Navigator.of(context).push(kashRoute(
-                CardChargeScreen(merchantId: m['id'] as String, merchantName: m['name'] as String? ?? 'Business'),
-              ));
-              if (mounted) _loadBusiness();
-            },
-            child: Container(
-              height: 150,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFFFF2D2D), Color(0xFFE60000), Color(0xFFB00000)],
-                ),
-                boxShadow: const [BoxShadow(color: Color(0x59E60000), blurRadius: 30, offset: Offset(0, 12))],
-              ),
-              padding: const EdgeInsets.all(22),
-              child: const Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('POS', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 2)),
-                        SizedBox(height: 6),
-                        Text('Charge a card', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
-                        SizedBox(height: 4),
-                        Text('Enter amount · customer taps · PIN', style: TextStyle(color: Colors.white70, fontSize: 13.5)),
-                      ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: TouchScale(
+              onTap: () async {
+                await Navigator.of(context).push(
+                  kashRoute(
+                    CardChargeScreen(
+                      merchantId: m['id'] as String,
+                      merchantName: m['name'] as String? ?? 'Business',
                     ),
                   ),
-                  Icon(Icons.contactless_outlined, color: Colors.white, size: 64),
-                ],
+                );
+                if (mounted) _loadBusiness();
+              },
+              child: Container(
+                height: 150,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFFF2D2D),
+                      Color(0xFFE60000),
+                      Color(0xFFB00000),
+                    ],
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x59E60000),
+                      blurRadius: 30,
+                      offset: Offset(0, 12),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(22),
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'POS',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Charge a card',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Enter amount · customer taps · PIN',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.contactless_outlined,
+                      color: Colors.white,
+                      size: 64,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
         const SizedBox(height: 28),
         _sectionHeading('Recent sales'),
         const SizedBox(height: 12),
         if (sales.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(cardFeaturesEnabled ? 'No sales yet. Your first card payment will show here.' : 'No sales yet. Your first payment will show here.',
-                style: TextStyle(color: BybitPalette.muted, fontSize: 14)),
+            child: Text(
+              cardFeaturesEnabled
+                  ? 'No sales yet. Your first card payment will show here.'
+                  : 'No sales yet. Your first payment will show here.',
+              style: TextStyle(color: BybitPalette.muted, fontSize: 14),
+            ),
           )
         else
           for (final p in sales.take(8))
@@ -1323,24 +1562,48 @@ class _WalletScreenState extends State<WalletScreen> {
                   const CircleAvatar(
                     radius: 20,
                     backgroundColor: Color(0x1F2BD48A),
-                    child: Icon(Icons.south_west_rounded, color: Color(0xFF2BD48A), size: 18),
+                    child: Icon(
+                      Icons.south_west_rounded,
+                      color: Color(0xFF2BD48A),
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p['payer_name'] as String? ?? 'Customer',
-                            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
                         Text(
-                          DateFormat('d MMM, HH:mm').format(DateTime.tryParse(p['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now()),
-                          style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5),
+                          p['payer_name'] as String? ?? 'Customer',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          DateFormat('d MMM, HH:mm').format(
+                            DateTime.tryParse(
+                                  p['created_at'] as String? ?? '',
+                                )?.toLocal() ??
+                                DateTime.now(),
+                          ),
+                          style: const TextStyle(
+                            color: BybitPalette.muted,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  Text('+${p['currency']} ${money.format(double.tryParse('${p['amount']}') ?? 0)}',
-                      style: const TextStyle(color: Color(0xFF2BD48A), fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(
+                    '+${p['currency']} ${money.format(double.tryParse('${p['amount']}') ?? 0)}',
+                    style: const TextStyle(
+                      color: Color(0xFF2BD48A),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1354,7 +1617,10 @@ class _WalletScreenState extends State<WalletScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: TouchScale(
-        onTap: () => Navigator.of(context).push(kashRoute(const PhysicalCardScreen())),
+        onTap:
+            () => Navigator.of(
+              context,
+            ).push(kashRoute(const PhysicalCardScreen())),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1364,15 +1630,32 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           child: const Row(
             children: [
-              Icon(Icons.contactless_outlined, color: BybitPalette.accentIcon, size: 26),
+              Icon(
+                Icons.contactless_outlined,
+                color: BybitPalette.accentIcon,
+                size: 26,
+              ),
               SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Physical tap card', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700)),
+                    Text(
+                      'Physical tap card',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     SizedBox(height: 2),
-                    Text('Link, freeze or block your Fareenn card', style: TextStyle(color: BybitPalette.muted, fontSize: 12.5)),
+                    Text(
+                      'Link, freeze or block your Fareenn card',
+                      style: TextStyle(
+                        color: BybitPalette.muted,
+                        fontSize: 12.5,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1386,12 +1669,15 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Widget _myCard(BuildContext context, KashAppState appState) {
     void open(Widget screen) => Navigator.of(context).push(kashRoute(screen));
-    void snack(String m) => ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(m)));
+    void snack(String m) =>
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(m)));
     return MyCardPanel(
       holderName:
-          appState.profileName.trim().isEmpty ? 'Fareenn member' : appState.profileName,
+          appState.profileName.trim().isEmpty
+              ? 'Fareenn member'
+              : appState.profileName,
       balanceText: appState.totalBalance,
       last4: '4821',
       expiry: '09/30',
@@ -1418,49 +1704,31 @@ class _WalletScreenState extends State<WalletScreen> {
     final now = DateTime.now();
     final daily = List<double>.filled(now.day, 0);
     double spent = 0, received = 0;
-    for (final t in appState.ledgerTransactions) {
-      if (t.entries.isEmpty) continue;
-      if (t.postedAt.year != now.year || t.postedAt.month != now.month) {
-        continue;
-      }
-      final e = t.entries.first;
-      if (e.direction == LedgerDirection.debit) {
-        spent += e.amountUsd;
-        daily[t.postedAt.day - 1] += e.amountUsd;
-      } else {
-        received += e.amountUsd;
+    final rate = appState.kesPerUsd <= 0 ? 129.0 : appState.kesPerUsd;
+    for (final t in appState.activity) {
+      if (t.at.year != now.year || t.at.month != now.month) continue;
+      if (t.isUndone || t.direction == 'convert') continue;
+      final usd = t.currency == 'KES' ? t.amount / rate : t.amount;
+      if (t.isOut) {
+        spent += usd;
+        daily[t.at.day - 1] += usd;
+      } else if (t.isIn) {
+        received += usd;
       }
     }
     final limit = appState.tier.dailyLimit;
     final double limitUsed =
-        limit <= 0 ? 0.0 : (appState.spentToday / limit).clamp(0.0, 1.0).toDouble();
-
-    final isExample = spent <= 0;
-    final List<double> bars;
-    final double total;
-    final double saved;
-    final double used;
-    if (isExample) {
-      // A believable month: everyday rhythm with a few bigger days.
-      bars = List<double>.generate(
-        now.day < 12 ? 24 : now.day,
-        (i) =>
-            18 +
-            22 * (0.5 + 0.5 * math.sin(i * 0.9)) +
-            (i % 7 == 5 ? 46 : 0) +
-            (i % 11 == 3 ? 30 : 0),
-      );
-      total = bars.fold(0.0, (a, b) => a + b);
-      saved = 0.34;
-      used = 0.57;
-    } else {
-      bars = daily;
-      total = spent;
-      saved = received <= 0
-          ? 0.0
-          : ((received - spent) / received).clamp(0.0, 1.0).toDouble();
-      used = limitUsed;
-    }
+        limit <= 0
+            ? 0.0
+            : (appState.spentToday / limit).clamp(0.0, 1.0).toDouble();
+    const isExample = false;
+    final List<double> bars = daily;
+    final double total = spent;
+    final double saved =
+        received <= 0
+            ? 0.0
+            : ((received - spent) / received).clamp(0.0, 1.0).toDouble();
+    final double used = limitUsed;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SpendingInsightCard(
@@ -1471,8 +1739,8 @@ class _WalletScreenState extends State<WalletScreen> {
         saved: saved,
         isExample: isExample,
         hideAmounts: _hideBalance,
-        onOpen: () =>
-            Navigator.of(context).push(kashRoute(const LedgerScreen())),
+        onOpen:
+            () => Navigator.of(context).push(kashRoute(const ActivityScreen())),
       ),
     );
   }
@@ -1506,7 +1774,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 onTap:
                     () => Navigator.of(
                       context,
-                    ).push(kashRoute(const LedgerScreen())),
+                    ).push(kashRoute(const ActivityScreen())),
                 icon: Icons.show_chart_rounded,
                 title: 'Spending',
                 value: _money.format(spentThisMonth),
@@ -1651,52 +1919,45 @@ class _WalletScreenState extends State<WalletScreen> {
       if (real.isNotEmpty)
         for (final p in real)
           (
-            name: (p['label'] as String?)?.trim().isNotEmpty == true
-                ? p['label'] as String
-                : '?',
+            name:
+                (p['label'] as String?)?.trim().isNotEmpty == true
+                    ? p['label'] as String
+                    : '?',
             id: p['identifier'] as String?,
-          )
-      else
-        for (final n in const [
-          'Omar',
-          'Amina',
-          'Hodan',
-          'Abdi',
-          'Fatima',
-          'Yusuf',
-          'Layla',
-        ])
-          (name: n, id: null),
+          ),
     ];
 
-    void openSend([String? id]) => Navigator.of(context).push(
-          kashRoute(SendMoneyScreen(initialRecipient: id)),
-        );
+    void openSend([String? id]) => Navigator.of(
+      context,
+    ).push(kashRoute(SendMoneyScreen(initialRecipient: id)));
 
-    Widget bubble({required Widget face, required String label, VoidCallback? onTap}) =>
-        TouchScale(
-          onTap: onTap,
-          child: SizedBox(
-            width: 72,
-            child: Column(
-              children: [
-                face,
-                const SizedBox(height: 8),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFBDBDC2),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+    Widget bubble({
+      required Widget face,
+      required String label,
+      VoidCallback? onTap,
+    }) => TouchScale(
+      onTap: onTap,
+      child: SizedBox(
+        width: 72,
+        child: Column(
+          children: [
+            face,
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFFBDBDC2),
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
 
     final items = <Widget>[
       for (var i = 0; i < people.length; i++)
@@ -1729,7 +1990,7 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
         ),
       bubble(
-        label: 'More',
+        label: people.isEmpty ? 'Send money' : 'New',
         onTap: () => openSend(),
         face: Container(
           width: 66,
@@ -1739,11 +2000,7 @@ class _WalletScreenState extends State<WalletScreen> {
             color: BybitPalette.accent,
             shape: BoxShape.circle,
           ),
-          child: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: Colors.white,
-            size: 30,
-          ),
+          child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
         ),
       ),
     ];
@@ -1916,287 +2173,98 @@ class _WalletScreenState extends State<WalletScreen> {
 
   // ── Recent activity ────────────────────────────────────────────────
 
-  static const _creditGreen = Color(0xFF2BD48A);
-  static const _debitRed = Color(0xFFFF5A5F);
-
   /// Each transaction is its own frosted-glass tile: avatar, title and
   /// time on the left, amount (green in, red out) and a second line on
   /// the right. Until the user has real activity, labelled examples show
   /// what the list will look like.
   Widget _recentActivity(BuildContext context, KashAppState appState) {
-    final recent =
-        appState.ledgerTransactions
-            .where((t) => t.entries.isNotEmpty)
-            .take(6)
-            .toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child:
-          recent.isEmpty
-              ? _sampleActivity()
-              : Column(
-                children: [
-                  for (final t in recent) ...[
-                    _activityRow(context, t),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-              ),
-    );
-  }
-
-  /// Frosted glass surface on the dark sheet: a faint white fill, a
-  /// hairline highlight border and a soft blur of whatever is behind.
-  Widget _glassTile({required Widget child, VoidCallback? onTap}) {
-    final tile = ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0x1AFFFFFF), Color(0x0AFFFFFF)],
+    final recent = appState.activity.take(5).toList();
+    Widget body;
+    if (recent.isNotEmpty) {
+      body = Column(
+        children: [
+          for (final t in recent) ...[
+            ActivityTile(item: t),
+            const SizedBox(height: 8),
+          ],
+        ],
+      );
+    } else if (!appState.activityLoaded) {
+      body = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: BybitPalette.accent,
             ),
-            border: Border.all(color: const Color(0x1FFFFFFF), width: 1),
-          ),
-          child: child,
-        ),
-      ),
-    );
-    return onTap == null ? tile : TouchScale(onTap: onTap, child: tile);
-  }
-
-  Widget _activityLayout({
-    required Widget avatar,
-    required String title,
-    required String when,
-    required String amount,
-    required bool credit,
-    required String sideNote,
-  }) {
-    return Row(
-      children: [
-        avatar,
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                when,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: BybitPalette.muted, fontSize: 13),
-              ),
-            ],
           ),
         ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+      );
+    } else {
+      body = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+        decoration: BoxDecoration(
+          color: BybitPalette.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
           children: [
-            Text(
-              _hideBalance ? '••••' : amount,
+            const Icon(
+              Icons.receipt_long_rounded,
+              color: BybitPalette.muted,
+              size: 28,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'No transactions yet',
               style: TextStyle(
-                color: credit ? _creditGreen : _debitRed,
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              _hideBalance ? '••••' : sideNote,
-              style: const TextStyle(color: BybitPalette.muted, fontSize: 12.5),
+            const Text(
+              'Top up or receive money and it will show here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: BybitPalette.muted, fontSize: 12.5),
             ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _circle({required Widget child, Color color = const Color(0x1FFFFFFF)}) =>
-      Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0x14FFFFFF)),
-        ),
-        child: child,
-      );
-
-  /// Shown until the user has real transactions: a clearly labelled set
-  /// of example activity, so the screen shows what it will look like.
-  Widget _sampleActivity() {
-    final now = DateTime.now();
-    final items = <_SampleTx>[
-      _SampleTx.icon('USD → KES', 'Converted', 120.00,
-          credit: true, icon: Icons.swap_horiz_rounded,
-          color: Colors.white, at: now.subtract(const Duration(minutes: 18))),
-      _SampleTx.person('Omar Hassan', 'Received', 250.00,
-          credit: true, initials: 'OH', color: const Color(0xFF3B82F6),
-          at: now.subtract(const Duration(minutes: 42))),
-      _SampleTx.logo('Netflix', 'Subscription', 15.49,
-          asset: 'assets/images/netflix.jpg',
-          at: now.subtract(const Duration(hours: 3))),
-      _SampleTx.person('Amina Yusuf', 'Sent', 40.00,
-          initials: 'AY', color: const Color(0xFFA855F7),
-          at: now.subtract(const Duration(hours: 6))),
-      if (cardFeaturesEnabled)
-      _SampleTx.logo('Starbucks', 'Card tap', 6.80,
-          asset: 'assets/images/starbuxks.jpg',
-          at: now.subtract(const Duration(days: 1, hours: 2))),
-      _SampleTx.icon('KPLC Electricity', 'Bill payment', 18.20,
-          icon: Icons.bolt_rounded, color: const Color(0xFFF59E0B),
-          at: now.subtract(const Duration(days: 1, hours: 5))),
-      _SampleTx.logo('M-Pesa top up', 'Top up', 100.00,
-          credit: true, asset: 'assets/images/mpesa.png',
-          at: now.subtract(const Duration(days: 2, hours: 1))),
-      _SampleTx.logo('Apple', 'App Store', 2.99,
-          asset: 'assets/images/apple.png',
-          at: now.subtract(const Duration(days: 4, hours: 3))),
-    ];
-    // Running balance after each example, newest first.
-    var balance = 4250.80;
-    final balances = <double>[];
-    for (final t in items) {
-      balances.add(balance);
-      balance -= t.credit ? t.amount : -t.amount;
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            const SizedBox(height: 12),
+            TouchScale(
+              onTap:
+                  () => Navigator.of(
+                    context,
+                  ).push(kashRoute(const CashInScreen())),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0x1FFFFFFF),
-                  borderRadius: BorderRadius.circular(20),
+                  color: BybitPalette.accent,
+                  borderRadius: BorderRadius.circular(100),
                 ),
                 child: const Text(
-                  'EXAMPLES',
+                  'Add money',
                   style: TextStyle(
-                    color: BybitPalette.muted,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Your own transactions will show here.',
-                  style: TextStyle(color: BybitPalette.muted, fontSize: 12.5),
-                ),
-              ),
-            ],
-          ),
-        ),
-        for (var i = 0; i < items.length; i++) ...[
-          _glassTile(
-            child: _activityLayout(
-              avatar: _sampleAvatar(items[i]),
-              title: items[i].title,
-              when: '${items[i].subtitle} · ${_when(items[i].at)}',
-              amount:
-                  '${items[i].credit ? '+' : '-'}${_money.format(items[i].amount)}',
-              credit: items[i].credit,
-              sideNote: _money.format(balances[i]),
             ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
-    );
-  }
-
-  Widget _sampleAvatar(_SampleTx t) {
-    if (t.asset != null) {
-      return _circle(
-        color: Colors.white,
-        child: Image.asset(t.asset!, width: 48, height: 48, fit: BoxFit.cover),
-      );
-    }
-    if (t.initials != null) {
-      return _circle(
-        color: t.color,
-        child: Text(
-          t.initials!,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
+          ],
         ),
       );
     }
-    return _circle(child: Icon(t.icon, color: t.color, size: 24));
-  }
-
-  String _when(DateTime t) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(t.year, t.month, t.day);
-    final time = DateFormat('H:mm').format(t);
-    if (day == today) return 'Today, $time';
-    if (day == today.subtract(const Duration(days: 1))) {
-      return 'Yesterday, $time';
-    }
-    return DateFormat('MMM d, H:mm').format(t);
-  }
-
-  Widget _activityRow(BuildContext context, LedgerTransaction transaction) {
-    final isTopUp = transaction.title.toLowerCase().contains('cash-in');
-    final entry = transaction.entries.first;
-    final isCredit = entry.direction == LedgerDirection.credit;
-    final label =
-        isTopUp ? '${displayRail(transaction.rail)} Top-up' : transaction.title;
-
-    final IconData icon;
-    final Color iconColor;
-    if (isTopUp) {
-      icon = Icons.add_rounded;
-      iconColor = _creditGreen;
-    } else if (isCredit) {
-      icon = Icons.south_west_rounded;
-      iconColor = _creditGreen;
-    } else {
-      icon = Icons.north_east_rounded;
-      iconColor = BybitPalette.accentIcon;
-    }
-
-    return _glassTile(
-      onTap: () => Navigator.of(context).push(kashRoute(const LedgerScreen())),
-      child: _activityLayout(
-        avatar: _circle(child: Icon(icon, color: iconColor, size: 22)),
-        title: label,
-        when: _when(transaction.postedAt),
-        amount: entry.amountLabel,
-        credit: isCredit,
-        sideNote: entry.accountName,
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: body,
     );
   }
 }
@@ -2272,10 +2340,7 @@ class _AddCurrencySheet extends StatelessWidget {
               onTap: () {
                 context.read<KashAppState>().addCurrency(account.type);
                 Navigator.of(context).pop();
-                BybitToast.success(
-                  context,
-                  '${account.currency} wallet added',
-                );
+                BybitToast.success(context, '${account.currency} wallet added');
               },
               child: Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -2337,6 +2402,15 @@ class _AddCurrencySheet extends StatelessWidget {
     );
   }
 }
+
+/// Opens the USD ⇄ KES converter from anywhere (e.g. Send → M-Pesa with
+/// no KES yet).
+Future<void> showConvertSheet(BuildContext context) => showModalBottomSheet(
+  context: context,
+  backgroundColor: Colors.transparent,
+  isScrollControlled: true,
+  builder: (_) => const _ConvertSheet(),
+);
 
 class _ConvertSheet extends StatefulWidget {
   const _ConvertSheet();
@@ -2485,9 +2559,10 @@ class _ConvertSheetState extends State<_ConvertSheet> {
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
     final to = _kesToUsd ? 'USD' : 'KES';
     final converted = _kesToUsd ? amount / kesPerUsd : amount * kesPerUsd;
-    final rate = kesPerUsd == kesPerUsd.roundToDouble()
-        ? kesPerUsd.toStringAsFixed(0)
-        : kesPerUsd.toStringAsFixed(2);
+    final rate =
+        kesPerUsd == kesPerUsd.roundToDouble()
+            ? kesPerUsd.toStringAsFixed(0)
+            : kesPerUsd.toStringAsFixed(2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2512,9 +2587,9 @@ class _ConvertSheetState extends State<_ConvertSheet> {
   Future<void> _submit() async {
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
     if (amount <= 0) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter an amount greater than 0.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter an amount greater than 0.')),
+      );
       return;
     }
     setState(() => _submitting = true);
@@ -2557,41 +2632,6 @@ class _CurrencyPill extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One example row for the empty "Recent activity" list.
-class _SampleTx {
-  final String title;
-  final String subtitle;
-  final double amount;
-  final bool credit;
-  final DateTime at;
-  final String? asset;
-  final String? initials;
-  final IconData? icon;
-  final Color color;
-
-  _SampleTx.person(this.title, this.subtitle, this.amount,
-      {this.credit = false,
-      required String this.initials,
-      required this.color,
-      required this.at})
-      : asset = null,
-        icon = null;
-
-  _SampleTx.logo(this.title, this.subtitle, this.amount,
-      {this.credit = false, required String this.asset, required this.at})
-      : initials = null,
-        icon = null,
-        color = Colors.white;
-
-  _SampleTx.icon(this.title, this.subtitle, this.amount,
-      {this.credit = false,
-      required this.icon,
-      required this.color,
-      required this.at})
-      : asset = null,
-        initials = null;
 }
 
 enum _KycState { pending, review, rejected, approved }

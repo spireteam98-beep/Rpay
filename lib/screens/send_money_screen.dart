@@ -14,6 +14,7 @@ import '../widgets/receipt_dialog.dart';
 import '../widgets/receipt_ticket.dart';
 import '../widgets/touch_scale.dart';
 import '../widgets/agent_code_prompt.dart';
+import 'wallet_screen.dart' show showConvertSheet;
 
 /// Where the money goes.
 enum SendChannel { fareenn, waafi, mpesa }
@@ -210,6 +211,9 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     if (c == _channel) return;
     setState(() {
       _channel = c;
+      // M-Pesa pays out in KES and Waafi in USD: send from that wallet.
+      final fixed = c.payoutCurrency;
+      if (fixed != null) _currency = fixed;
       _recipient.clear();
       _found = null;
       _lookupError = null;
@@ -368,80 +372,129 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     Widget tile(String code, String flag, String name, KashAccountType type) {
       final selected = _currency == code;
       final balance = s.accountByType(type).nativeAmount;
+      final fixed = _channel.payoutCurrency;
+      final locked = fixed != null && fixed != code;
       return Expanded(
-        child: TouchScale(
-          onTap: () => setState(() => _currency = code),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            height: 96,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: BybitPalette.surface2,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? BybitPalette.accent : Colors.transparent,
-                width: 1.5,
+        child: Opacity(
+          opacity: locked ? 0.4 : 1,
+          child: TouchScale(
+            onTap: locked ? null : () => setState(() => _currency = code),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              height: 96,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: BybitPalette.surface2,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected ? BybitPalette.accent : Colors.transparent,
+                  width: 1.5,
+                ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Text(flag, style: const TextStyle(fontSize: 18)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            code,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Text(flag, style: const TextStyle(fontSize: 18)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              code,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: BybitPalette.muted,
-                              fontSize: 11,
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: BybitPalette.muted,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                      _radio(selected),
+                    ],
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _money(balance, code),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    _radio(selected),
-                  ],
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    _money(balance, code),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    return Row(
+    final fixed = _channel.payoutCurrency;
+    final fixedBalance =
+        fixed == null
+            ? 0.0
+            : s
+                .accountByType(
+                  fixed == 'KES'
+                      ? KashAccountType.walletKes
+                      : KashAccountType.walletUsd,
+                )
+                .nativeAmount;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        tile('USD', '🇺🇸', 'US dollar', KashAccountType.walletUsd),
-        const SizedBox(width: 10),
-        tile('KES', '🇰🇪', 'Kenyan shilling', KashAccountType.walletKes),
+        Row(
+          children: [
+            tile('USD', '🇺🇸', 'US dollar', KashAccountType.walletUsd),
+            const SizedBox(width: 10),
+            tile('KES', '🇰🇪', 'Kenyan shilling', KashAccountType.walletKes),
+          ],
+        ),
+        if (fixed != null) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${_channel.title} sends from your $fixed wallet.',
+                  style: const TextStyle(
+                    color: BybitPalette.muted,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              if (fixedBalance <= 0)
+                TouchScale(
+                  onTap: () => showConvertSheet(context),
+                  child: Text(
+                    'Convert to $fixed',
+                    style: const TextStyle(
+                      color: BybitPalette.accentSoft,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

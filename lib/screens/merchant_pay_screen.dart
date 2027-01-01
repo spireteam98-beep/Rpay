@@ -13,6 +13,8 @@ import '../widgets/polish.dart';
 import '../widgets/touch_scale.dart';
 import 'pay_merchant_screen.dart';
 import 'tap_to_pay_screen.dart';
+import '../services/fareenn_links.dart';
+import 'quick_send_screen.dart';
 
 /// Till numbers are 6 digits (see merchants.till_number).
 const int kTillLength = 6;
@@ -25,15 +27,8 @@ const int kMerchantIdLength = 3;
 /// merchant_screen.dart paymentLink); a bare 6-digit till also works.
 /// Returns null for anything else.
 String? tillFromQrValue(String? raw) {
-  final value = (raw ?? '').trim();
-  if (value.isEmpty) return null;
-  final digits = RegExp(r'^\d{6}$');
-  if (digits.hasMatch(value)) return value;
-  final uri = Uri.tryParse(value);
-  if (uri == null) return null;
-  final till = uri.queryParameters['pay'] ?? uri.queryParameters['till'];
-  if (till != null && digits.hasMatch(till.trim())) return till.trim();
-  return null;
+  final qr = parseFareennQr(raw);
+  return qr?.kind == FareennQrKind.merchant ? qr!.value : null;
 }
 
 /// The red Pay button: pay a business by scanning its QR code or by typing
@@ -61,11 +56,18 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
   }
 
   Future<void> _scanQr() async {
-    final till = await Navigator.of(
+    final qr = await Navigator.of(
       context,
-    ).push<String>(kashRoute(const MerchantQrScanScreen()));
-    if (till == null || !mounted) return;
-    _openPay(till);
+    ).push<FareennQr>(kashRoute(const MerchantQrScanScreen()));
+    if (qr == null || !mounted) return;
+    if (qr.kind == FareennQrKind.person) {
+      // A person's QR: straight to amount and Send.
+      Navigator.of(context).pushReplacement(
+        kashRoute(QuickSendScreen(recipient: qr.value)),
+      );
+      return;
+    }
+    _openPay(qr.value);
   }
 
   void _openPay(String till, {Map<String, dynamic>? merchant}) {
@@ -147,7 +149,7 @@ class _MerchantPayScreenState extends State<MerchantPayScreen> {
               _OptionCard(
                 icon: Icons.qr_code_scanner_rounded,
                 title: 'Scan QR code',
-                subtitle: 'Use the camera, or upload a photo of the QR code',
+                subtitle: "A shop's or a friend's Fareenn QR, or a photo of one",
                 onTap: _scanQr,
               ),
               const SizedBox(height: 12),
@@ -353,7 +355,7 @@ class _MerchantFound extends StatelessWidget {
 }
 
 /// Camera QR scanner with an "Upload from photos" option. Pops with the
-/// till number of a Fareenn merchant QR code.
+/// Fareenn QR it read: a business (Merchant ID / till) or a person.
 class MerchantQrScanScreen extends StatefulWidget {
   const MerchantQrScanScreen({super.key});
 
@@ -378,15 +380,15 @@ class _MerchantQrScanScreenState extends State<MerchantQrScanScreen> {
   void _handleValues(Iterable<String?> values) {
     if (_done) return;
     for (final value in values) {
-      final till = tillFromQrValue(value);
-      if (till != null) {
+      final qr = parseFareennQr(value);
+      if (qr != null) {
         _done = true;
         HapticFeedback.mediumImpact();
-        Navigator.of(context).pop(till);
+        Navigator.of(context).pop(qr);
         return;
       }
     }
-    BybitToast.error(context, "That isn't a Fareenn merchant QR code.");
+    BybitToast.error(context, "That isn't a Fareenn QR code.");
   }
 
   Future<void> _uploadPhoto() async {
